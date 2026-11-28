@@ -2307,12 +2307,12 @@ function saveProgress() {
 
   let generatedQuiz = null;
   try {
-    const prompt = "Generate exactly 3 multiple-choice questions for the topic \"" + topic.title + "\" from the course \"" + course.code + " - " + course.title + "\".\nThe questions should be challenging, competitive, and test deep understanding, NOT generic or trivial.\nReturn ONLY a valid JSON array, with no markdown formatting (no backticks). \nFormat: [{\"q\": \"Question text?\", \"o\": [\"Option A\", \"Option B\", \"Option C\", \"Option D\"], \"a\": 0, \"e\": \"Explanation of why A is correct.\"}]";
+    const promptText = "Generate exactly 3 multiple-choice questions for the topic '" + topic.title + "' from the course '" + course.code + " - " + course.title + "'. The questions should be challenging and competitive. Return ONLY a valid JSON array, format: [{\"q\": \"Question?\", \"o\": [\"A\", \"B\", \"C\", \"D\"], \"a\": 0, \"e\": \"Explanation\"}]";
 
     const res = await fetch('https://weathered-cloud-c9b4.mubbyomosanya.workers.dev', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], context: {} })
+      body: JSON.stringify({ messages: [{ role: 'user', content: promptText }], context: {} })
     });
     const data = await res.json();
     
@@ -2341,8 +2341,9 @@ function saveProgress() {
   };
 
   renderQuizQuestion();
-         }
-  function renderQuizQuestion() {
+    }
+     
+  function renderQuizQuestion(){
     const q = state.quiz;
     if (!q) return;
     const course = getCourse(q.courseId);
@@ -2849,144 +2850,113 @@ case 'save-managed-courses': {
   /* ==========================================================
      JAVASCRIPT: EVENT WIRING
      ========================================================== */
-  function bindEvents() {
-    document.addEventListener('click', function (e) {
-      const target = e.target;
+function bindEvents() {
+  document.addEventListener('click', function (e) {
+    const target = e.target;
+    const navEl = target.closest('[data-nav]');
+    if (navEl) { handleNav(navEl.dataset.nav); return; }
 
-      const navEl = target.closest('[data-nav]');
-      if (navEl) { handleNav(navEl.dataset.nav); return; }
-
-      const courseEl = target.closest('[data-course]:not([data-action])');
-      if (courseEl && courseEl.dataset.course && !courseEl.dataset.topic) {
-        openCourse(courseEl.dataset.course);
-        return;
-      }
-
-      const topicEl = target.closest('[data-topic]:not([data-action])');
-      if (topicEl) {
-        openLesson(topicEl.dataset.course, topicEl.dataset.topic);
-        return;
-      }
-
-      const promptEl = target.closest('[data-prompt]');
-      if (promptEl) {
-        sendUserMessage(promptEl.dataset.prompt);
-        return;
-      }
-
-      const actionEl = target.closest('[data-action]');
-      if (actionEl) {
-        handleAction(actionEl.dataset.action, actionEl);
-        return;
-      }
-    });
-
-    const search = $('#course-search');
-    if (search) {
-      search.addEventListener('input', function () { renderLearn(search.value); });
+    const courseEl = target.closest('[data-course]:not([data-action])');
+    if (courseEl && courseEl.dataset.course && !courseEl.dataset.topic) {
+      openCourse(courseEl.dataset.course); return;
     }
 
-    const composer = $('#composer');
-    if (composer) composer.addEventListener('submit', handleComposerSubmit);
+    const topicEl = target.closest('[data-topic]:not([data-action])');
+    if (topicEl) { openLesson(topicEl.dataset.course, topicEl.dataset.topic); return; }
 
-    const input = $('#chat-input');
-    if (input) {
-      input.addEventListener('input', function () { autoGrow(input); });
-      input.addEventListener('focus', function () {
-        document.body.classList.add('chat-focus');
-        scrollChatToBottom();
-      });
-      input.addEventListener('blur', function () {
-        document.body.classList.remove('chat-focus');
-      });
-      input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          handleComposerSubmit(e);
-        }
-      });
-    }
+    const promptEl = target.closest('[data-prompt]');
+    if (promptEl) { sendUserMessage(promptEl.dataset.prompt); return; }
 
-const onboardForm = $('#onboarding-form');
-if (onboardForm) {
-  // 1. Populate the course checkboxes dynamically
-  const courseList = $('#onboard-course-list');
-  if (courseList) {
-    courseList.innerHTML = COURSES.map(c => 
-      '<label style="display:flex; align-items:center; gap:10px; padding:10px; background:var(--bg2); border:1px solid var(--border); border-radius:10px; cursor:pointer;">' +
-        '<input type="checkbox" name="selected_courses" value="' + c.id + '" checked style="width:18px; height:18px; accent-color:var(--primary);" />' +
-        '<div>' +
-          '<strong style="display:block; font-size:13px;">' + c.code + '</strong>' +
-          '<span class="muted small">' + c.title + '</span>' +
-        '</div>' +
-      '</label>'
-    ).join('');
-  }
-
-  // 2. Handle the form submission
-  onboardForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    
-    const checkedBoxes = document.querySelectorAll('input[name="selected_courses"]:checked');
-    const selectedCourses = Array.from(checkedBoxes).map(cb => cb.value);
-
-    if (selectedCourses.length === 0) {
-      showToast('Please select at least one course', 'error');
-      return;
-    }
-
-    progress.activeCourses = selectedCourses;
-    progress.onboarded = true;
-    saveProgress();
-    
-    renderHome();
-    renderLearn('');
-    showScreen('home');
-    showToast('Courses saved! Welcome to NexaLearn.', 'success');
+    const actionEl = target.closest('[data-action]');
+    if (actionEl) { handleAction(actionEl.dataset.action, actionEl); return; }
   });
-                  }
 
-    const editForm = $('#edit-profile-form');
-    if (editForm) {
-      editForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const nameInput = $('#edit-name');
-        const emailInput = $('#edit-email');
-        const name = (nameInput && nameInput.value.trim()) || 'Student';
-        const email = (emailInput && emailInput.value.trim()) || 'student@nexalearn.app';
-        progress.name = name;
-        progress.email = email;
-        saveProgress();
-        updateProfileDisplay();
-        closeAllModals();
-        showToast('Profile updated', 'success');
-      });
-    }
+  const search = $('#course-search');
+  if (search) { search.addEventListener('input', function () { renderLearn(search.value); }); }
 
-    const importFile = $('#import-file');
-    if (importFile) {
-      importFile.addEventListener('change', function (e) {
-        const file = e.target.files && e.target.files[0];
-        if (file) importData(file);
-        importFile.value = '';
-      });
-    }
+  const composer = $('#composer');
+  if (composer) composer.addEventListener('submit', handleComposerSubmit);
 
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeAllModals();
+  const input = $('#chat-input');
+  if (input) {
+    input.addEventListener('input', function () { autoGrow(input); });
+    input.addEventListener('focus', function () { document.body.classList.add('chat-focus'); scrollChatToBottom(); });
+    input.addEventListener('blur', function () { document.body.classList.remove('chat-focus'); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleComposerSubmit(e); }
     });
-
-    window.addEventListener('resize', syncViewport);
-    window.addEventListener('orientationchange', syncViewport);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', function () {
-        syncViewport();
-        if (state.currentScreen === 'classroom') {
-          requestAnimationFrame(scrollChatToBottom);
-        }
-      });
-    }
   }
+
+  const onboardForm = $('#onboarding-form');
+  if (onboardForm) {
+    const courseList = $('#onboard-course-list');
+    if (courseList) {
+      courseList.innerHTML = COURSES.map(c =>
+        '<label style="display:flex; align-items:center; gap:10px; padding:10px; background:var(--bg2); border:1px solid var(--border); border-radius:10px; cursor:pointer;">' +
+          '<input type="checkbox" name="selected_courses" value="' + c.id + '" checked style="width:18px; height:18px; accent-color:var(--primary);" />' +
+          '<div><strong style="display:block; font-size:13px;">' + c.code + '</strong><span class="muted small">' + c.title + '</span></div>' +
+        '</label>'
+      ).join('');
+    }
+
+    onboardForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const checkedBoxes = document.querySelectorAll('input[name="selected_courses"]:checked');
+      const selectedCourses = Array.from(checkedBoxes).map(cb => cb.value);
+      if (selectedCourses.length === 0) { showToast('Please select at least one course', 'error'); return; }
+      progress.activeCourses = selectedCourses;
+      progress.onboarded = true;
+      saveProgress();
+      renderHome();
+      renderLearn('');
+      showScreen('home');
+      showToast('Courses saved! Welcome to NexaLearn.', 'success');
+    });
+  }
+
+  const editForm = $('#edit-profile-form');
+  if (editForm) {
+    editForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = ($('#edit-name') && $('#edit-name').value.trim()) || 'Student';
+      const email = ($('#edit-email') && $('#edit-email').value.trim()) || 'student@nexalearn.app';
+      
+      const users = getUsers();
+      if (users[currentUserEmail]) {
+        users[currentUserEmail].name = name;
+        users[currentUserEmail].email = email;
+        saveUsers(users);
+      }
+      updateProfileDisplay();
+      closeAllModals();
+      showToast('Profile updated', 'success');
+    });
+  }
+
+  const importFile = $('#import-file');
+  if (importFile) {
+    importFile.addEventListener('change', function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) importData(file);
+      importFile.value = '';
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeAllModals();
+  });
+
+  window.addEventListener('resize', syncViewport);
+  window.addEventListener('orientationchange', syncViewport);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function () {
+      syncViewport();
+      if (state.currentScreen === 'classroom') requestAnimationFrame(scrollChatToBottom);
+    });
+  }
+         }
+
+
 
   /* ==========================================================
      JAVASCRIPT: INITIALIZATION
