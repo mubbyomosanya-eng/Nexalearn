@@ -2498,9 +2498,33 @@ function updateProfileDisplay() {
   const pEmail = $('#profile-email');
   if (pEmail) pEmail.textContent = progress.email || 'student@nexalearn.app';
 
+  const pInst = $(function updateProfileDisplay() {
+  const users = getUsers();
+  const user = users[currentUserEmail];
+  const displayName = user && user.name ? user.name : 'Student';
+  const displayEmail = user && user.email ? user.email : 'student@nexalearn.app';
+  const displayInst = user && user.institution ? user.institution : 'FUNAAB';
+
+  const initial = initialsOf(displayName);
+  
+  const headerAvatar = $('#header-avatar');
+  if (headerAvatar) headerAvatar.textContent = initial;
+  
+  const greeting = $('#greeting');
+  if (greeting) greeting.textContent = 'Hello, ' + displayName + ' 👋';
+  
+  const pAvatar = $('#profile-avatar');
+  if (pAvatar) pAvatar.textContent = initial;
+  
+  const pName = $('#profile-name');
+  if (pName) pName.textContent = displayName;
+  
+  const pEmail = $('#profile-email');
+  if (pEmail) pEmail.textContent = displayEmail;
+
   const pInst = $('#profile-institution');
-  if (pInst) pInst.textContent = progress.institution || 'Independent Learner';
-} 
+  if (pInst) pInst.textContent = displayInst;
+  }
 
   function renderProfile() {
     const c = $('#stat-courses'); if (c) c.textContent = Object.keys(progress.startedCourses).length;
@@ -2883,7 +2907,6 @@ case 'save-managed-courses': {
       });
     }
 
-
 const onboardForm = $('#onboarding-form');
 if (onboardForm) {
   // 1. Populate the course checkboxes dynamically
@@ -2903,27 +2926,26 @@ if (onboardForm) {
   // 2. Handle the form submission
   onboardForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    const nameInput = $('#onboard-name');
-    const emailInput = $('#onboard-email');
-    const instInput = $('#onboard-institution');
     
-    // Get checked courses
     const checkedBoxes = document.querySelectorAll('input[name="selected_courses"]:checked');
     const selectedCourses = Array.from(checkedBoxes).map(cb => cb.value);
 
-    progress.name = (nameInput && nameInput.value.trim()) || 'Student';
-    progress.email = (emailInput && emailInput.value.trim()) || 'student@nexalearn.app';
-    progress.institution = (instInput && instInput.value) || 'FUNAAB';
-    progress.activeCourses = selectedCourses; // Save the courses!
+    if (selectedCourses.length === 0) {
+      showToast('Please select at least one course', 'error');
+      return;
+    }
+
+    progress.activeCourses = selectedCourses;
     progress.onboarded = true;
-    
     saveProgress();
-    updateProfileDisplay();
-    state.stack = [];
-    navigate('home', { push: false });
-    showToast('Welcome to NexaLearn, ' + progress.name + '!', 'success');
+    
+    renderHome();
+    renderLearn('');
+    showScreen('home');
+    showToast('Courses saved! Welcome to NexaLearn.', 'success');
   });
-}
+                  }
+
     const editForm = $('#edit-profile-form');
     if (editForm) {
       editForm.addEventListener('submit', function (e) {
@@ -2974,19 +2996,23 @@ if (onboardForm) {
     setupAuthLogic();
     syncViewport();
     refreshIcons();
-
-    if (currentUserEmail) {
-      progress = loadProgress();
-      applyTheme(progress.theme || 'dark');
-      renderHome();
-      renderLearn('');
-      renderPracticePicker();
-      renderProfile();
-      showScreen('home');
-    } else {
-      showScreen('auth');
-    }
+if (currentUserEmail) {
+  progress = loadProgress();
+  applyTheme(progress.theme || 'dark');
+  renderHome();
+  renderLearn('');
+  renderPracticePicker();
+  renderProfile();
+  
+  // Check if they finished onboarding
+  if (progress.onboarded === false) {
+    showScreen('onboarding');
+  } else {
+    showScreen('home');
   }
+} else {
+  showScreen('auth');
+}
 
   function setupAuthLogic() {
     const tabLogin = $('#tab-login');
@@ -3048,20 +3074,18 @@ if (onboardForm) {
         saveUsers(users);
 
         // Setup Progress
-        currentUserEmail = email;
-        localStorage.setItem(SESSION_KEY, email);
-        
-        progress = {
-          completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark',
-          activeCourses: ['gst111', 'bio101', 'cos101'],
-          onboarded: true
-        };
-        
-        saveProgress();
-        renderHome(); renderProfile();
-        showScreen('home');
-        showToast('Account created successfully!', 'success');
-      });
+currentUserEmail = email;
+localStorage.setItem(SESSION_KEY, email);
+
+progress = {
+  completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark',
+  activeCourses: [],
+  onboarded: false
+};
+
+saveProgress();
+showScreen('onboarding'); // Take them to pick courses!
+showToast('Account created! Please select your courses.', 'success');   });
     }
   }
 
