@@ -1367,6 +1367,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
      JAVASCRIPT: Main Application
      ============================================================ -->
 <script>
+     window.onerror = function(msg, url, line) { alert("ERROR: " + msg + "\nLine: " + line); };
 (function () {
   'use strict';
 
