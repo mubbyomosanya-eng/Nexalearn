@@ -771,6 +771,12 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 </head>
 
 <body>
+<script>
+  window.onerror = function(msg, url, line) {
+    document.body.innerHTML = '<div style="color:white;background:darkred;padding:20px;font-family:sans-serif;z-index:9999;position:fixed;top:0;left:0;right:0;"><h3>App Crashed!</h3><p><strong>Error:</strong> ' + msg + '</p><p><strong>Line:</strong> ' + line + '</p></div>';
+    return false;
+  };
+</script>
 
 <div id="app">
 
