@@ -2985,78 +2985,70 @@ if (currentUserEmail) {
 }
 
   function setupAuthLogic() {
-    const tabLogin = $('#tab-login');
-    const tabSignup = $('#tab-signup');
-    const formLogin = $('#login-form');
-    const formSignup = $('#signup-form');
+  const tabLogin = $('#tab-login');
+  const tabSignup = $('#tab-signup');
+  const formLogin = $('#login-form');
+  const formSignup = $('#signup-form');
 
-    // Tab Switching
-    if (tabLogin && tabSignup) {
-      tabLogin.addEventListener('click', () => {
-        formLogin.classList.remove('hidden'); formSignup.classList.add('hidden');
-        tabLogin.style.color = 'var(--text)'; tabLogin.style.borderBottom = '2px solid var(--primary)';
-        tabSignup.style.color = 'var(--muted)'; tabSignup.style.borderBottom = '2px solid transparent';
-      });
-      tabSignup.addEventListener('click', () => {
-        formSignup.classList.remove('hidden'); formLogin.classList.add('hidden');
-        tabSignup.style.color = 'var(--text)'; tabSignup.style.borderBottom = '2px solid var(--primary)';
-        tabLogin.style.color = 'var(--muted)'; tabLogin.style.borderBottom = '2px solid transparent';
-      });
-    }
+  if (tabLogin && tabSignup) {
+    tabLogin.addEventListener('click', () => {
+      formLogin.classList.remove('hidden'); formSignup.classList.add('hidden');
+      tabLogin.style.color = 'var(--text)'; tabLogin.style.borderBottom = '2px solid var(--primary)';
+      tabSignup.style.color = 'var(--muted)'; tabSignup.style.borderBottom = '2px solid transparent';
+    });
+    tabSignup.addEventListener('click', () => {
+      formSignup.classList.remove('hidden'); formLogin.classList.add('hidden');
+      tabSignup.style.color = 'var(--text)'; tabSignup.style.borderBottom = '2px solid var(--primary)';
+      tabLogin.style.color = 'var(--muted)'; tabLogin.style.borderBottom = '2px solid transparent';
+    });
+  }
 
-    // Login Submit
-    if (formLogin) {
-      formLogin.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = $('#login-email').value.trim().toLowerCase();
-        const pass = $('#login-password').value;
-        const users = getUsers();
+  if (formLogin) {
+    formLogin.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = $('#login-email').value.trim().toLowerCase();
+      const pass = $('#login-password').value;
+      const users = getUsers();
+      if (!users[email] || users[email].password !== pass) {
+        showToast('Invalid email or password', 'error'); return;
+      }
+      currentUserEmail = email;
+      localStorage.setItem(SESSION_KEY, email);
+      progress = loadProgress();
+      applyTheme(progress.theme || 'dark');
+      renderHome(); renderProfile();
+      showScreen('home');
+      showToast('Welcome back, ' + users[email].name, 'success');
+    });
+  }
 
-        if (!users[email] || users[email].password !== pass) {
-          showToast('Invalid email or password', 'error'); return;
-        }
-
-        currentUserEmail = email;
-        localStorage.setItem(SESSION_KEY, email);
-        progress = loadProgress();
-        
-        applyTheme(progress.theme || 'dark');
-        renderHome(); renderProfile();
-        showScreen('home');
-        showToast('Welcome back, ' + users[email].name, 'success');
-      });
-    }
-
-    // Signup Submit
-    if (formSignup) {
-      formSignup.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const name = $('#signup-name').value.trim();
-        const email = $('#signup-email').value.trim().toLowerCase();
-        const pass = $('#signup-password').value;
-        const inst = $('#signup-institution').value;
-        const users = getUsers();
-
-        if (users[email]) { showToast('Email already registered. Please log in.', 'error'); return; }
-
-        // Save User
-        users[email] = { name, email, password: pass, institution: inst };
-        saveUsers(users);
-
-        // Setup Progress
-currentUserEmail = email;
-localStorage.setItem(SESSION_KEY, email);
-
-progress = {
-  completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark',
-  activeCourses: [],
-  onboarded: false
-};
-
-saveProgress();
-showScreen('onboarding'); // Take them to pick courses!
-showToast('Account created! Please select your courses.', 'success');   });
-    }
+  if (formSignup) {
+    formSignup.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('#signup-name').value.trim();
+      const email = $('#signup-email').value.trim().toLowerCase();
+      const pass = $('#signup-password').value;
+      const inst = $('#signup-institution').value;
+      const users = getUsers();
+      if (users[email]) { showToast('Email already registered. Please log in.', 'error'); return; }
+      
+      users[email] = { name, email, password: pass, institution: inst };
+      saveUsers(users);
+      
+      currentUserEmail = email;
+      localStorage.setItem(SESSION_KEY, email);
+      
+      progress = {
+        completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark',
+        activeCourses: [],
+        onboarded: false
+      };
+      
+      saveProgress();
+      showScreen('onboarding');
+      showToast('Account created! Please select your courses.', 'success');
+    });
+  }
   }
 
   // Initialize App
