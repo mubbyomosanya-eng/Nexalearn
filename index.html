@@ -2996,8 +2996,11 @@ if (onboardForm) {
   }
 
   document.addEventListener('DOMContentLoaded', init);
-  if (document.readyState === 'interactive' || document.readyState === 'complete') init();
-})();
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+  init();
+     }
 
      function setupAuthLogic() {
   const tabLogin = $('#tab-login');
