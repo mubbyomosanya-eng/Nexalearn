@@ -2291,65 +2291,57 @@ function saveProgress() {
   }
 
     async function startQuiz(courseId, topicId) {
-    const course = getCourse(courseId);
-    const topic = getTopic(courseId, topicId);
-    if (!course || !topic) return;
+  const course = getCourse(courseId);
+  const topic = getTopic(courseId, topicId);
+  if (!course || !topic) return;
 
-    // Show loading state
-    const picker = $('#practice-picker');
-    const quizHost = $('#practice-quiz');
-    if (picker) picker.classList.add('hidden');
-    if (quizHost) {
-      quizHost.classList.remove('hidden');
-      quizHost.innerHTML = '<div class="empty-state" style="padding-top:60px;"><i data-lucide="loader" class="spin"></i><p>Generating challenging questions...</p><span>Our AI is crafting a competitive quiz just for you.</span></div>';
-      refreshIcons();
+  const picker = $('#practice-picker');
+  const quizHost = $('#practice-quiz');
+  if (picker) picker.classList.add('hidden');
+  if (quizHost) {
+    quizHost.classList.remove('hidden');
+    quizHost.innerHTML = '<div class="empty-state" style="padding-top:60px;"><i data-lucide="loader" class="spin"></i><p>Generating challenging questions...</p><span>Our AI is crafting a competitive quiz just for you.</span></div>';
+    refreshIcons();
+  }
+  navigate('practice', { push: false, preserveQuiz: true });
+
+  let generatedQuiz = null;
+  try {
+    const prompt = "Generate exactly 3 multiple-choice questions for the topic \"" + topic.title + "\" from the course \"" + course.code + " - " + course.title + "\".\nThe questions should be challenging, competitive, and test deep understanding, NOT generic or trivial.\nReturn ONLY a valid JSON array, with no markdown formatting (no backticks). \nFormat: [{\"q\": \"Question text?\", \"o\": [\"Option A\", \"Option B\", \"Option C\", \"Option D\"], \"a\": 0, \"e\": \"Explanation of why A is correct.\"}]";
+
+    const res = await fetch('https://weathered-cloud-c9b4.mubbyomosanya.workers.dev', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], context: {} })
+    });
+    const data = await res.json();
+    
+    let rawText = data.reply || '';
+    rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+    
+    const parsed = JSON.parse(rawText);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      generatedQuiz = parsed;
     }
-    navigate('practice', { push: false, preserveQuiz: true });
+  } catch (err) {
+    console.warn('AI Quiz generation failed, falling back to static quiz.', err);
+  }
 
-    // Ask the AI for questions
-    let generatedQuiz = null;
-    try {
-      const prompt = `Generate exactly 3 multiple-choice questions for the topic "${topic.title}" from the course "${course.code} - ${course.title}".
-The questions should be challenging, competitive, and test deep understanding, NOT generic or trivial.
-Return ONLY a valid JSON array, with no markdown formatting (no backticks). 
-Format: [{"q": "Question text?", "o": ["Option A", "Option B", "Option C", "Option D"], "a": 0, "e": "Explanation of why A is correct."}]`;
+  const questions = generatedQuiz || topic.quiz;
 
-      const res = await fetch('https://weathered-cloud-c9b4.mubbyomosanya.workers.dev', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], context: {} })
-      });
-      const data = await res.json();
-      
-      // Clean up AI response in case it added markdown
-      let rawText = data.reply || '';
-      rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-      
-      const parsed = JSON.parse(rawText);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        generatedQuiz = parsed;
-      }
-    } catch (err) {
-      console.warn('AI Quiz generation failed, falling back to static quiz.', err);
-    }
+  state.quiz = {
+    courseId: courseId,
+    topicId: topicId,
+    questions: questions,
+    index: 0,
+    selected: null,
+    answered: false,
+    correct: 0,
+    results: []
+  };
 
-    // Use generated quiz or fallback to static one
-    const questions = generatedQuiz || topic.quiz;
-
-    state.quiz = {
-      courseId: courseId,
-      topicId: topicId,
-      questions: questions,
-      index: 0,
-      selected: null,
-      answered: false,
-      correct: 0,
-      results: []
-    };
-
-    renderQuizQuestion();
-     }
-
+  renderQuizQuestion();
+         }
   function renderQuizQuestion() {
     const q = state.quiz;
     if (!q) return;
