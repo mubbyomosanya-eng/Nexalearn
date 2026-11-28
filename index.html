@@ -2631,17 +2631,13 @@ function openManageCoursesModal() {
     switch (action) {
       case 'get-started':
   state.stack = [];
-  if (!progress.onboarded) {
-    navigate('onboarding', { push: false });
-  } else {
-    navigate('home', { push: false });
-  }
+  navigate('auth', { push: false });
   break;
 
-      case 'explore':
-        state.stack = [];
-        navigate('learn', { push: false });
-        break;
+case 'explore':
+  state.stack = [];
+  navigate('auth', { push: false });
+  break;
 
       case 'back':
         goBack();
