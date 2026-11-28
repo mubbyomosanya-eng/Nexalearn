@@ -2528,24 +2528,28 @@ function updateProfileDisplay() {
   }
 
   function renderProfile() {
-    const c = $('#stat-courses'); if (c) c.textContent = Object.keys(progress.startedCourses).length;
-    const l = $('#stat-lessons'); if (l) l.textContent = Object.keys(progress.completed).length;
-    const q = $('#stat-quizzes'); if (q) q.textContent = progress.quizzes.length;
+  const c = $('#stat-courses'); 
+  if (c) c.textContent = Object.keys(progress.startedCourses).length;
+  const l = $('#stat-lessons'); 
+  if (l) l.textContent = Object.keys(progress.completed).length;
+  const q = $('#stat-quizzes'); 
+  if (q) q.textContent = progress.quizzes.length;
 
-    const themeSwitch = $('#switch-theme');
-    if (themeSwitch) {
-      themeSwitch.classList.toggle('is-on', progress.theme === 'dark');
-      themeSwitch.setAttribute('aria-checked', String(progress.theme === 'dark'));
-    }
-    const notifSwitch = $('#switch-notifications');
-    if (notifSwitch) {
-      notifSwitch.classList.remove('is-on');
-      notifSwitch.setAttribute('aria-checked', 'false');
-    }
-    updateProfileDisplay();
-    refreshIcons();
+  const themeSwitch = $('#switch-theme');
+  if (themeSwitch) {
+    themeSwitch.classList.toggle('is-on', progress.theme === 'dark');
+    themeSwitch.setAttribute('aria-checked', String(progress.theme === 'dark'));
   }
-
+  
+  const notifSwitch = $('#switch-notifications');
+  if (notifSwitch) {
+    notifSwitch.classList.remove('is-on');
+    notifSwitch.setAttribute('aria-checked', 'false');
+  }
+  
+  updateProfileDisplay();
+  refreshIcons();
+  }
   function renderSettings() {
     updateSettingsAIStatus(state.aiMode);
     refreshIcons();
