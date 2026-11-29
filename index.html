@@ -767,6 +767,90 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { 100% { transform: rotate(360deg); } }
+
+/* Streak Widget */
+.streak-card {
+  background: linear-gradient(145deg, var(--card), var(--bg2));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+}
+.streak-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.streak-title-area {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.streak-fire {
+  font-size: 32px;
+  line-height: 1;
+  filter: drop-shadow(0 0 10px rgba(255,159,67,0.5));
+}
+.streak-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0;
+}
+.streak-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.streak-stats {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+}
+.streak-xp { color: var(--warning); }
+.streak-lvl { color: var(--primary-2); margin-top: 4px; }
+
+.streak-days {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.streak-day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.streak-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--elev);
+  border: 2px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  transition: all 0.3s var(--ease);
+}
+.streak-circle.is-completed {
+  background: rgba(255,159,67,0.15);
+  color: var(--warning);
+  border-color: var(--warning);
+}
+.streak-circle.is-today {
+  background: rgba(124,77,255,0.15);
+  border-color: var(--primary);
+  color: var(--text);
+  box-shadow: 0 0 12px rgba(124,77,255,0.4);
+}
+.streak-day-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+     
 </style>
 </head>
 
@@ -946,7 +1030,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 
     <div class="page">
       <h1 class="greeting" id="greeting">Hello, Student 👋</h1>
-         <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
+         <div id="streak-widget" style="margin-top:16px;"></div>
   <span class="pill" style="background:rgba(255,159,67,0.15); color:#FF9F43; font-size:12px; letter-spacing:0.5px;">
     🔥 <span id="streak-count">0</span> Day Streak
   </span>
@@ -1622,6 +1706,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     activeCourses: [], 
     onboarded: false,
     streak: 0,
+    xp: 0,
     lastActiveDate: null
   };
                                                                       }
@@ -1780,19 +1865,18 @@ function checkStreak() {
   progress.lastActiveDate = today;
   saveProgress();
 }
-     
-  // Route a freshly authenticated user to onboarding or home.
-  function enterApp() {
-    checkStreak(); // <--- Add this line
-    state.stack = [];
-    applyTheme(progress.theme);
-    if (progress.onboarded && progress.activeCourses.length) {
-      renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
-      showScreen('home');
-    } else {
-      showScreen('onboarding');
-    }
+
+function enterApp() {
+  checkStreak(); // Check the streak when entering the app
+  state.stack = [];
+  applyTheme(progress.theme);
+  if (progress.onboarded && progress.activeCourses.length) {
+    renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
+    showScreen('home');
+  } else {
+    showScreen('onboarding');
   }
+     }
 
   /* ==========================================================
      AI STATUS
@@ -1829,12 +1913,72 @@ function checkStreak() {
   /* ==========================================================
      HOME
      ========================================================== */
-  function renderHome() {
-    renderContinueCard();
-    renderHomeCourses();
-    updateProfileDisplay();
-    refreshIcons();
+  function renderStreakWidget() {
+  const host = $('#streak-widget');
+  if (!host) return;
+
+  const streak = progress.streak || 0;
+  const xp = progress.xp || 0;
+  const level = Math.floor(xp / 100) + 1;
+  
+  // Day calculations (0 = Mon, 6 = Sun)
+  const today = new Date().getDay(); 
+  const dayIndex = today === 0 ? 6 : today - 1; 
+  const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  
+  let daysHtml = '';
+  for (let i = 0; i < 7; i++) {
+    let circleClass = 'streak-circle';
+    let content = '';
+    
+    if (i === dayIndex) {
+      circleClass += ' is-today';
+      if (progress.lastActiveDate === new Date().toISOString().split('T')[0]) {
+         content = '<i data-lucide="check" style="width:16px;height:16px;stroke-width:3;"></i>';
+         circleClass += ' is-completed';
+      }
+    } else if (i < dayIndex && streak > (dayIndex - i)) {
+      circleClass += ' is-completed';
+      content = '<i data-lucide="check" style="width:16px;height:16px;stroke-width:3;"></i>';
+    }
+
+    daysHtml += '<div class="streak-day-col">' +
+      '<div class="' + circleClass + '">' + content + '</div>' +
+      '<span class="streak-day-label">' + dayLabels[i] + '</span>' +
+    '</div>';
   }
+
+  const doneToday = progress.lastActiveDate === new Date().toISOString().split('T')[0];
+  const subText = doneToday ? 'Done for today — see you tomorrow! ✅' : 'Open the app daily to build your streak!';
+
+  host.innerHTML = 
+    '<div class="streak-card">' +
+      '<div class="streak-top">' +
+        '<div class="streak-title-area">' +
+          '<div class="streak-fire">🔥</div>' +
+          '<div>' +
+            '<h3 class="streak-title">' + streak + '-day streak</h3>' +
+            '<p class="streak-sub">' + subText + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="streak-stats">' +
+          '<div class="streak-xp">⚡ ' + xp + ' XP</div>' +
+          '<div class="streak-lvl">Lv ' + level + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="streak-days">' + daysHtml + '</div>' +
+    '</div>';
+  
+  refreshIcons();
+}
+
+function renderHome() {
+  renderContinueCard();
+  renderHomeCourses();
+  renderStreakWidget(); // <-- Added the streak widget here
+  updateProfileDisplay();
+  refreshIcons();
+     }
 
   function renderContinueCard() {
     const host = $('#continue-card');
