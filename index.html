@@ -1010,55 +1010,50 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 
 
   <!-- ============================================================
-       HTML: HOME DASHBOARD
-       ============================================================ -->
-  <section class="screen" id="screen-home">
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32">
-            <rect width="32" height="32" rx="9" fill="#7C4DFF"/>
-            <path d="M16 8.5l8.5 3.9-8.5 3.9-8.5-3.9L16 8.5z" fill="#fff"/>
-            <path d="M11.2 15.2v4.4c0 1.7 2.1 3 4.8 3s4.8-1.3 4.8-3v-4.4"
-                  stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-          </svg>
-        </span>
-        <span class="brand-name">NexaLearn</span>
-      </div>
-      <button class="avatar" data-nav="profile" aria-label="Open profile" id="header-avatar">S</button>
-    </header>
-
-    <div class="page">
-      <h1 class="greeting" id="greeting">Hello, Student 👋</h1>
-         <div id="streak-widget" style="margin-top:16px;"></div>
-  <span class="pill" style="background:rgba(255,159,67,0.15); color:#FF9F43; font-size:12px; letter-spacing:0.5px;">
-    🔥 <span id="streak-count">0</span> Day Streak
-  </span>
-         </div>
-      <p class="muted greeting-sub">What would you like to learn today?</p>
-
-      <div id="continue-card"></div>
-
-      <h2 class="section-title">Your Courses</h2>
-      <div class="course-grid" id="home-courses"></div>
-
-      <div class="ai-card">
-        <div class="ai-card__glow" aria-hidden="true"></div>
-        <div class="ai-card__top">
-          <span class="ai-card__icon"><i data-lucide="sparkles"></i></span>
-          <span class="pill pill--soft">AI Tutor</span>
-        </div>
-        <h2 class="ai-card__title">Meet your AI Tutor</h2>
-        <p class="ai-card__text">
-          Ask questions, understand difficult concepts, and learn step by step.
-        </p>
-        <button class="btn btn--primary" data-action="start-learning">
-          <i data-lucide="message-circle"></i> Start Learning
-        </button>
-      </div>
+     HTML: HOME DASHBOARD
+     ============================================================ -->
+<section class="screen" id="screen-home">
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="9" fill="#7C4DFF"/>
+          <path d="M16 8.5l8.5 3.9-8.5 3.9-8.5-3.9L16 8.5z" fill="#fff"/>
+          <path d="M11.2 15.2v4.4c0 1.7 2.1 3 4.8 3s4.8-1.3 4.8-3v-4.4" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">NexaLearn</span>
     </div>
-  </section>
+    <button class="avatar" data-nav="profile" aria-label="Open profile" id="header-avatar">S</button>
+  </header>
 
+  <div class="page">
+    <h1 class="greeting" id="greeting">Hello, Student 👋</h1>
+    
+    <!-- New Streak Widget -->
+    <div id="streak-widget" style="margin-top:16px;"></div>
+
+    <p class="muted greeting-sub" style="margin-top:16px;">What would you like to learn today?</p>
+
+    <div id="continue-card"></div>
+
+    <h2 class="section-title">Your Courses</h2>
+    <div class="course-grid" id="home-courses"></div>
+
+    <div class="ai-card">
+      <div class="ai-card__glow" aria-hidden="true"></div>
+      <div class="ai-card__top">
+        <span class="ai-card__icon"><i data-lucide="sparkles"></i></span>
+        <span class="pill pill--soft">AI Tutor</span>
+      </div>
+      <h2 class="ai-card__title">Meet your AI Tutor</h2>
+      <p class="ai-card__text">Ask questions, understand difficult concepts, and learn step by step.</p>
+      <button class="btn btn--primary" data-action="start-learning">
+        <i data-lucide="message-circle"></i> Start Learning
+      </button>
+    </div>
+  </div>
+</section>
   <!-- ============================================================
        HTML: LEARN (COURSE SELECTION)
        ============================================================ -->
