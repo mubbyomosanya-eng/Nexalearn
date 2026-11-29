@@ -946,6 +946,11 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 
     <div class="page">
       <h1 class="greeting" id="greeting">Hello, Student 👋</h1>
+         <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
+  <span class="pill" style="background:rgba(255,159,67,0.15); color:#FF9F43; font-size:12px; letter-spacing:0.5px;">
+    🔥 <span id="streak-count">0</span> Day Streak
+  </span>
+         </div>
       <p class="muted greeting-sub">What would you like to learn today?</p>
 
       <div id="continue-card"></div>
@@ -1345,7 +1350,25 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     </div>
   </div>
 </div>
-
+     
+<div class="modal" id="modal-quiz-setup" aria-hidden="true">
+  <div class="modal__backdrop" data-action="close-modal"></div>
+  <div class="modal__sheet" role="dialog" aria-modal="true" aria-label="Configure Quiz">
+    <div class="modal__head">
+      <h3>Configure Quiz</h3>
+      <button class="icon-btn icon-btn--sm" data-action="close-modal" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal__body">
+      <p class="muted small" style="margin-bottom:16px;">How many questions would you like the AI to generate? Choose a challenge level.</p>
+      <div class="settings-actions" style="flex-direction:column; gap:10px;">
+        <button class="btn btn--primary" data-action="generate-quiz" data-amount="3">Quick Quiz (3 Questions)</button>
+        <button class="btn btn--soft" data-action="generate-quiz" data-amount="5">Standard Quiz (5 Questions)</button>
+        <button class="btn btn--soft" data-action="generate-quiz" data-amount="10">Deep Dive (10 Questions)</button>
+      </div>
+    </div>
+  </div>
+</div>
+     
 <div class="modal" id="modal-manage-courses" aria-hidden="true">
   <div class="modal__backdrop" data-action="close-modal"></div>
   <div class="modal__sheet" role="dialog" aria-modal="true" aria-label="Manage Courses">
@@ -1590,8 +1613,18 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 
   // Factory, so no object is ever shared between resets.
   function defaultProgress() {
-    return { completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark', activeCourses: [], onboarded: false };
-  }
+  return { 
+    completed: {}, 
+    startedCourses: {}, 
+    quizzes: [], 
+    lastTopicId: null, 
+    theme: 'dark', 
+    activeCourses: [], 
+    onboarded: false,
+    streak: 0,
+    lastActiveDate: null
+  };
+                                                                      }
 
   let currentUserEmail = null;
   try { currentUserEmail = localStorage.getItem(SESSION_KEY); } catch (e) {}
@@ -1727,8 +1760,30 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     }
   }
 
+function checkStreak() {
+  const today = new Date().toISOString().split('T')[0];
+  const lastDate = progress.lastActiveDate;
+  
+  if (lastDate === today) return; // Already counted today
+
+  if (lastDate) {
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    if (lastDate === yesterday) {
+      progress.streak = (progress.streak || 0) + 1;
+    } else {
+      progress.streak = 1; // Missed a day, reset to 1
+    }
+  } else {
+    progress.streak = 1; // First time
+  }
+  
+  progress.lastActiveDate = today;
+  saveProgress();
+}
+     
   // Route a freshly authenticated user to onboarding or home.
   function enterApp() {
+    checkStreak(); // <--- Add this line
     state.stack = [];
     applyTheme(progress.theme);
     if (progress.onboarded && progress.activeCourses.length) {
@@ -2316,7 +2371,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     return out.length ? out : null;
   }
 
-  async function startQuiz(courseId, topicId) {
+  async function startQuiz(courseId, topicId, amount = 3) {
     const course = getCourse(courseId);
     const topic = getTopic(courseId, topicId);
     if (!course || !topic) return;
@@ -2334,10 +2389,10 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 
     let generated = null;
     try {
-      const promptText = "Generate exactly 3 multiple-choice questions for the topic '" + topic.title +
-        "' from the course '" + course.code + ' - ' + course.title +
-        "'. The questions should be challenging and competitive. Return ONLY a valid JSON array, format: " +
-        '[{"q": "Question?", "o": ["A", "B", "C", "D"], "a": 0, "e": "Explanation"}]';
+      const promptText = "Generate exactly " + amount + " multiple-choice questions for the topic '" + topic.title +
+  "' from the course '" + course.code + ' - ' + course.title +
+  "'. The questions should be challenging and competitive. Return ONLY a valid JSON array, format: " +
+  '[{"q": "Question?", "o": ["A", "B", "C", "D"], "a": 0, "e": "Explanation"}]';
       const rawText = await postAI([{ role: 'user', content: promptText }], {}, 20000);
       const m = rawText.match(/\[[\s\S]*\]/);
       generated = sanitizeQuiz(JSON.parse(m ? m[0] : rawText));
@@ -2508,6 +2563,8 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     set('#profile-name', name);
     set('#profile-email', u.email || currentUserEmail || 'student@nexalearn.app');
     set('#profile-institution', u.institution || 'FUNAAB');
+    const streakEl = $('#streak-count');
+    if (streakEl) streakEl.textContent = progress.streak || 0;
   }
 
   function renderProfile() {
@@ -2684,7 +2741,13 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
         break;
 
       case 'take-quiz':
-      case 'start-practice':
+      case 'start-practice': {
+  const pendingQuiz = { course: el.dataset.course, topic: el.dataset.topic };
+  // Save this to a temporary state so we know what they clicked
+  state.pendingSetup = pendingQuiz;
+  openModal('modal-quiz-setup');
+  break;
+      }
       case 'retry-quiz':
         startQuiz(el.dataset.course, el.dataset.topic);
         break;
@@ -2746,6 +2809,16 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
         openModal('modal-edit-profile');
         break;
       }
+
+       case 'generate-quiz': {
+  const amount = parseInt(el.dataset.amount, 10) || 3;
+  closeAllModals();
+  if (state.pendingSetup) {
+    startQuiz(state.pendingSetup.course, state.pendingSetup.topic, amount);
+    state.pendingSetup = null;
+  }
+  break;
+       }
 
       case 'close-modal': closeAllModals(); break;
 
