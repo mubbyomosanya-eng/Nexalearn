@@ -850,6 +850,31 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
   font-weight: 700;
   color: var(--muted);
 }
+
+     /* ============================================================
+   CSS: LIVELY AI ANIMATIONS
+   ============================================================ */
+@keyframes pulse-glow {
+  0% { box-shadow: 0 0 0 0 rgba(124,77,255, 0.7); transform: scale(1); }
+  70% { box-shadow: 0 0 0 10px rgba(124,77,255, 0); transform: scale(1.05); }
+  100% { box-shadow: 0 0 0 0 rgba(124,77,255, 0); transform: scale(1); }
+}
+
+.msg__avatar.is-talking {
+  animation: pulse-glow 1.5s infinite;
+  background: linear-gradient(140deg, #9B72FF, #7C4DFF);
+  box-shadow: 0 0 15px rgba(124,77,255, 0.8);
+}
+
+.icon-btn[data-action="speak-msg"] {
+  opacity: 0.5;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+.icon-btn[data-action="speak-msg"]:hover,
+.icon-btn[data-action="speak-msg"]:active {
+  opacity: 1;
+  color: var(--primary-2) !important;
+}
      
 </style>
 </head>
@@ -1318,6 +1343,16 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
             The API key is stored server-side and never exposed in the browser.
             If the backend is unreachable, the app falls back to the built-in offline tutor automatically.
           </p>
+
+             <div class="setting-row" style="margin-top:10px; border-top:1px solid var(--border); padding-top:14px;">
+  <span class="setting-row__icon"><i data-lucide="volume-2"></i></span>
+  <div class="setting-row__text">
+    <span>Voice Mode</span>
+    <span class="muted small">Let the AI read its replies out loud</span>
+  </div>
+  <button class="switch is-on" id="switch-voice" data-action="toggle-voice" role="switch" aria-checked="true" aria-label="Toggle voice mode"><span></span></button>
+             </div>
+             
           <div class="settings-actions">
             <button type="button" class="btn btn--soft" data-action="test-ai">Test Connection</button>
           </div>
@@ -2239,28 +2274,76 @@ function renderHome() {
     navigate('classroom');
   }
 
-  function renderChat() {
-    const host = $('#chat');
-    if (!host) return;
-    host.innerHTML = state.chat.map(function (m) {
-      if (m.role === 'ai') {
-        return '<div class="msg msg--ai">' +
-          '<span class="msg__avatar"><i data-lucide="sparkles"></i></span>' +
-          '<div class="msg__bubble' + (m.error ? ' is-error' : '') + '">' + richText(m.text) + '</div>' +
-        '</div>';
-      }
-      return '<div class="msg msg--user"><div class="msg__bubble">' + richText(m.text) + '</div></div>';
-    }).join('');
+     /* ==========================================================
+   TEXT-TO-SPEECH (Voice Mode)
+   ========================================================== */
+function speakText(text) {
+  if (!progress.voiceEnabled || !window.speechSynthesis) return;
+  
+  // 1. Cancel any ongoing speech
+  window.speechSynthesis.cancel();
 
-    if (state.busy) {
-      host.innerHTML += '<div class="msg msg--ai" id="typing-msg">' +
+  // 2. Strip out markdown formatting so the AI doesn't read out asterisks and hashtags
+  let cleanText = String(text)
+    .replace(/###/g, '')
+    .replace(/\*\*/g, '')
+    .replace(/`/g, '')
+    .replace(/- /g, '')
+    .replace(/\n/g, ' ')
+    .trim();
+
+  if (!cleanText) return;
+
+  // 3. Setup the voice
+  const utterance = new SpeechSynthesisUtterance(cleanText);
+  
+  // Try to find a good English voice (prefer a female tutor voice if available)
+  const voices = window.speechSynthesis.getVoices();
+  const preferredVoice = voices.find(v => v.name.includes('Google UK English Female')) || 
+                         voices.find(v => v.name.includes('Samantha')) || 
+                         voices.find(v => v.lang.startsWith('en'));
+  if (preferredVoice) utterance.voice = preferredVoice;
+  
+  utterance.rate = 1.0; // Speed (1.0 is normal)
+  utterance.pitch = 1.0; // Pitch
+
+  // 4. Add the glowing avatar class while talking
+  const avatar = document.querySelector('.msg--ai:last-child .msg__avatar');
+  if (avatar) avatar.classList.add('is-talking');
+
+  utterance.onend = () => {
+    if (avatar) avatar.classList.remove('is-talking');
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+  function renderChat() {
+  const host = $('#chat');
+  if (!host) return;
+  host.innerHTML = state.chat.map(function (m, index) {
+    if (m.role === 'ai') {
+      return '<div class="msg msg--ai">' +
         '<span class="msg__avatar"><i data-lucide="sparkles"></i></span>' +
-        '<div class="msg__bubble"><div class="typing"><span></span><span></span><span></span></div></div>' +
+        '<div class="msg__bubble' + (m.error ? ' is-error' : '') + '">' + richText(m.text) +
+          '<button class="icon-btn icon-btn--sm" style="margin-top:8px; display:inline-flex; background:transparent; border:none; color:var(--muted); padding:0; height:auto; width:auto;" data-action="speak-msg" data-index="' + index + '" aria-label="Read aloud">' +
+            '<i data-lucide="volume-2" style="width:16px; height:16px;"></i>' +
+          '</button>' +
+        '</div>' +
       '</div>';
     }
-    scrollChatToBottom();
-    refreshIcons();
+    return '<div class="msg msg--user"><div class="msg__bubble">' + richText(m.text) + '</div></div>';
+  }).join('');
+
+  if (state.busy) {
+    host.innerHTML += '<div class="msg msg--ai" id="typing-msg">' +
+      '<span class="msg__avatar" style="animation: pulse-glow 2s infinite;"><i data-lucide="sparkles"></i></span>' +
+      '<div class="msg__bubble"><div class="typing"><span></span><span></span><span></span></div></div>' +
+    '</div>';
   }
+  scrollChatToBottom();
+  refreshIcons();
+       }
 
   function detectIntent(text) {
     const t = String(text).toLowerCase();
@@ -2387,59 +2470,67 @@ function renderHome() {
     }
   }
 
-  async function sendUserMessage(text) {
-    const clean = String(text || '').trim();
-    if (!clean) { showToast('Please type a message first.'); return; }
-    if (state.busy) return;
+  
+    async function sendUserMessage(text) {
+  const clean = String(text || '').trim();
+  if (!clean) { showToast('Please type a message first.'); return; }
+  if (state.busy) return;
 
-    const course = getCourse(state.chatCourseId);
-    const topic = getTopic(state.chatCourseId, state.chatTopicId);
-    if (!course || !topic) return;
+  const course = getCourse(state.chatCourseId);
+  const topic = getTopic(state.chatCourseId, state.chatTopicId);
+  if (!course || !topic) return;
 
-    state.chat.push({ role: 'user', text: clean });
-    state.busy = true;
-    renderChat();
+  state.chat.push({ role: 'user', text: clean });
+  state.busy = true;
+  renderChat();
 
-    try {
-      // 1) Quiz-answer shortcut
-      const answerLetter = parseAnswerLetter(clean);
-      if (answerLetter && state.pendingQuestion) {
-        const reply = evaluateAnswer(answerLetter, state.pendingQuestion);
-        state.pendingQuestion = null;
-        await delay(600);
-        state.chat.push({ role: 'ai', text: reply });
-        return;
-      }
-
-      // 2) "Quiz me" always uses the local quiz engine so answer evaluation works
-      const intent = detectIntent(clean);
-      if (intent === 'quiz') {
-        const reply = buildQuizQuestion(topic);
-        await delay(500);
-        state.chat.push({ role: 'ai', text: reply });
-        return;
-      }
-
-      // 3) Try live AI
-      const liveReply = await callGroq(course, topic);
-      if (liveReply) {
-        setAIStatus('live');
-        state.chat.push({ role: 'ai', text: liveReply });
-        return;
-      }
-
-      // 4) Fall back to simulated tutor
-      setAIStatus('simulated');
+  try {
+    // 1) Quiz-answer shortcut
+    const answerLetter = parseAnswerLetter(clean);
+    if (answerLetter && state.pendingQuestion) {
+      const reply = evaluateAnswer(answerLetter, state.pendingQuestion);
+      state.pendingQuestion = null;
       await delay(600);
-      state.chat.push({ role: 'ai', text: buildReply(intent, clean, course, topic) });
-    } catch (err) {
-      console.error(err);
-      state.chat.push({ role: 'ai', text: 'Something went wrong. Please try again.', error: true });
-    } finally {
-      state.busy = false;
-      renderChat();
+      state.chat.push({ role: 'ai', text: reply });
+      return;
+    }
+
+    // 2) "Quiz me" always uses the local quiz engine so answer evaluation works
+    const intent = detectIntent(clean);
+    if (intent === 'quiz') {
+      const reply = buildQuizQuestion(topic);
+      await delay(500);
+      state.chat.push({ role: 'ai', text: reply });
+      return;
+    }
+
+    // 3) Try live AI
+    const liveReply = await callGroq(course, topic);
+    if (liveReply) {
+      setAIStatus('live');
+      state.chat.push({ role: 'ai', text: liveReply });
+      return;
+    }
+
+    // 4) Fall back to simulated tutor
+    setAIStatus('simulated');
+    await delay(600);
+    state.chat.push({ role: 'ai', text: buildReply(intent, clean, course, topic) });
+    
+  } catch (err) {
+    console.error(err);
+    state.chat.push({ role: 'ai', text: 'Something went wrong. Please try again.', error: true });
+  } finally {
+    state.busy = false;
+    renderChat();
+    
+    // --- NEW: Auto-speak the most recent AI reply ---
+    const lastMsg = state.chat[state.chat.length - 1];
+    if (lastMsg && lastMsg.role === 'ai' && !lastMsg.error) {
+      setTimeout(() => speakText(lastMsg.text), 100);
     }
   }
+    }
 
   function handleComposerSubmit(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -2731,10 +2822,14 @@ function renderHome() {
   }
 
   function renderSettings() {
-    updateSettingsAIStatus(state.aiMode);
-    refreshIcons();
+  updateSettingsAIStatus(state.aiMode);
+  const voiceSwitch = $('#switch-voice');
+  if (voiceSwitch) {
+    voiceSwitch.classList.toggle('is-on', progress.voiceEnabled !== false);
+    voiceSwitch.setAttribute('aria-checked', String(progress.voiceEnabled !== false));
   }
-
+  refreshIcons();
+  }
   function applyTheme(theme) {
     const t = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', t);
@@ -2905,7 +3000,18 @@ function renderHome() {
       case 'explain-simpler': sendUserMessage('Explain this topic simply.'); break;
       case 'give-example': sendUserMessage('Give me an example.'); break;
       case 'quiz-me': sendUserMessage('Quiz me.'); break;
-
+case 'speak-msg': {
+  const msgIndex = Number(el.dataset.index);
+  if (state.chat[msgIndex] && state.chat[msgIndex].text) {
+    // Force it to speak even if voice mode is off in settings (since they clicked it manually)
+    const wasEnabled = progress.voiceEnabled;
+    progress.voiceEnabled = true; 
+    speakText(state.chat[msgIndex].text);
+    progress.voiceEnabled = wasEnabled;
+  }
+  break;
+}
+              
       case 'pick-option': pickOption(Number(el.dataset.index)); break;
       case 'submit-answer': submitAnswer(); break;
       case 'next-question': nextQuestion(); break;
@@ -2918,6 +3024,14 @@ function renderHome() {
         showPracticePicker();
         renderPracticePicker();
         break;
+
+              case 'toggle-voice': {
+  progress.voiceEnabled = !progress.voiceEnabled;
+  saveProgress();
+  renderSettings();
+  showToast(progress.voiceEnabled ? 'Voice mode on' : 'Voice mode off');
+  break;
+              }
 
       case 'toggle-theme': {
         const next = progress.theme === 'dark' ? 'light' : 'dark';
