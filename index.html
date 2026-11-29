@@ -1368,8 +1368,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
-
-<!-- ============================================================
+- ============================================================
      JAVASCRIPT: Main Application
      ============================================================ -->
 <script>
@@ -3061,6 +3060,111 @@ if (currentUserEmail) {
     init();
   }
 })(); // <--- MAKE SURE THIS IS THE VERY LAST LINE OF YOUR SCRIPT  
+</script>
+
+<!-- ============================================================
+     JAVASCRIPT: PWA Bootstrap
+     ============================================================ -->
+<script>
+(function () {
+  'use strict';
+
+  /* ---- Service worker registration ---- */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        .then(function (reg) {
+          setInterval(function () { reg.update().catch(function () {}); }, 60000);
+        })
+        .catch(function (err) {
+          console.warn('[PWA] Service worker registration failed:', err);
+        });
+    });
+  }
+
+  /* ---- Install prompt handling ---- */
+  var deferredPrompt = null;
+  var installBtn = document.getElementById('install-btn');
+  var installSection = document.getElementById('install-section');
+  var installText = document.getElementById('install-text');
+
+  var isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+  function refreshInstallUI() {
+    if (!installBtn || !installSection) return;
+    if (isStandalone) { installSection.classList.add('hidden'); return; }
+    if (isIOS) {
+      installBtn.classList.add('hidden');
+      if (installText) {
+        installText.innerHTML =
+          'To install on iPhone or iPad, tap the <strong>Share</strong> button in Safari, then <strong>Add to Home Screen</strong>.';
+      }
+      return;
+    }
+    if (deferredPrompt) {
+      installBtn.disabled = false;
+      installBtn.textContent = 'Install App';
+    } else {
+      installBtn.disabled = true;
+      installBtn.textContent = 'Use browser menu to install';
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    refreshInstallUI();
+  });
+
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    if (installSection) installSection.classList.add('hidden');
+  });
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action="install-app"]');
+    if (!btn) return;
+    if (!deferredPrompt) {
+      alert('To install, open your browser menu and choose "Install app" or "Add to Home screen".');
+      return;
+    }
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function (choice) {
+      if (choice && choice.outcome === 'accepted') {
+        if (installSection) installSection.classList.add('hidden');
+      }
+      deferredPrompt = null;
+      refreshInstallUI();
+    });
+  });
+
+  /* ---- PWA shortcuts (?action=continue / ?action=practice) ---- */
+  try {
+    var params = new URLSearchParams(location.search);
+    var action = params.get('action');
+    if (action === 'continue' || action === 'practice') {
+      setTimeout(function () {
+        var target;
+        if (action === 'continue') {
+          target = document.querySelector('[data-action="continue-learning"]') ||
+                   document.querySelector('[data-nav="home"]');
+        } else {
+          target = document.querySelector('[data-nav="practice"]');
+        }
+        if (target) target.click();
+        if (history.replaceState) history.replaceState(null, '', '/');
+      }, 500);
+    }
+  } catch (err) {
+    console.warn('[PWA] Shortcut handling failed:', err);
+  }
+
+  refreshInstallUI();
+})();
 </script>
 
 <!-- ============================================================
