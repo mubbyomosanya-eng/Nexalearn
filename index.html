@@ -1368,16 +1368,15 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
-- ============================================================
+<!-- ============================================================
      JAVASCRIPT: Main Application
      ============================================================ -->
 <script>
-     window.onerror = function(msg, url, line) { alert("ERROR: " + msg + "\nLine: " + line); };
 (function () {
   'use strict';
 
   /* ==========================================================
-     JAVASCRIPT: UTILITIES
+     UTILITIES
      ========================================================== */
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -1388,10 +1387,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  /**
-   * Safely converts a restricted markdown-like string to HTML.
-   * Escapes everything first, then applies formatting. Safe for AI output.
-   */
+  /** Safely converts a restricted markdown-like string to HTML (escapes first). */
   function richText(src) {
     const inline = s => esc(s)
       .replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
@@ -1466,125 +1462,167 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
   function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   /* ==========================================================
-     JAVASCRIPT: COURSE DATA
+     COURSE DATA
      ========================================================== */
-const ICONS = ['book-open', 'monitor', 'calculator', 'atom', 'leaf', 'flask-conical', 'brain', 'target', 'globe', 'zap'];
-const COLORS = ['#7C4DFF', '#4DA3FF', '#35D69A', '#F5B94C', '#9B72FF', '#FF647C', '#FF9F43'];
+  const ICONS = ['book-open', 'monitor', 'calculator', 'atom', 'leaf', 'flask-conical', 'brain', 'target', 'globe', 'zap'];
+  const COLORS = ['#7C4DFF', '#4DA3FF', '#35D69A', '#F5B94C', '#9B72FF', '#FF647C', '#FF9F43'];
 
-const RAW_SYLLABUS = [
-  { id: 'cos101', code: 'COS 101', title: 'Intro to Computer Science', topics: ['Definition and history of computer', 'Basic Computing Concepts', 'Basic Components of Computer', 'Boolean Algebra, Fundamentals of Truth Tables and Precedence', 'Diverse and Growing Computers and Digital Applications', 'The Internet: Its Application and Impact on the World Today', 'Job Specializations for Computing Science Professionals', 'Computer Software', 'Operating System'] },
-  { id: 'bio101', code: 'BIO 101', title: 'General Biology', topics: ['Living Things, Characteristics and Reproduction', 'Cell Structure and Organisation: Functions of Cellular Organelles', 'Chromosomes and Genes', 'Elements of Ecology'] },
-  { id: 'mat101', code: 'MAT 101', title: 'Mathematics', topics: ['Set Theory and Venn Diagram', 'Number System', 'Quadratic Equation', 'Sequence and Series', 'Mathematical Induction', 'Binomial Theorem', 'Complex Number', 'Circular Measure', 'Trigonometry Function of Angle'] },
-  { id: 'phy101', code: 'PHY 101', title: 'Physics', topics: ['Space and Time; Units and Dimension', 'Vectors and Scalars; Differentiation of Vectors', 'Kinematics', "Newton's Laws of Motion", 'Relative Motion, Equations of Motion, Application of Newtonian Mechanics', 'Conservation Principles in Physics', 'System of Particles, Centre of Mass', 'Circular Motion, Moment of Inertia, Rotational Motion', 'Coordinate Systems, Polar Coordinates, Conservation of Angular Momentum', 'Gravitational Force'] },
-  { id: 'gst111', code: 'GST 111', title: 'General Studies', topics: ['Sound Patterns in the English Language', 'English Word Classes', 'Sentence Structure in English', 'Grammar and Usage', 'Logical and Critical Thinking', 'Ethical Considerations', 'Writing Activities', 'Comprehension Strategies', 'Information and Communication Technology', 'Language Skills for Effective Communication', 'Public Speaking and Listening', 'Word Formation / Vocabulary Development', 'Lexis and Morphology', 'Report Writing', 'Argumentation and Refutation Skills', 'Stress and Rhythm in English'] },
-  { id: 'abe106', code: 'ABE 106', title: 'Elementary Fluid Flow', topics: ['Hydrostatics', 'Hydrodynamics', 'Streamlines', 'Bernoulli and Continuity Equations', 'Turbulence', 'Reynolds Number', 'Viscosity', 'Laminar Flow', "Poiseuille's Equation", 'Surface Tension', 'Adhesion and Cohesion', 'Capillarity'] },
-  { id: 'anp101', code: 'ANP 101', title: 'Introductory Animal Physiology', topics: ['Characteristics of Living Things', 'Cellular Basis of Life', 'Cell Organelles', 'Cell Cycle', 'Cell Division', 'Cell Growth', 'Cell Death', 'Classification of Animal Kingdom', 'Grades of Organisation', 'Protozoa', 'Coelenterata', 'Porifera', 'Platyhelminthes', 'Nematoda', 'Annelida', 'Mollusca', 'Arthropoda', 'Echinodermata', 'Chordata', 'Homeostasis'] },
-  { id: 'bio103', code: 'BIO 103', title: 'Introductory Physiology', topics: ['Nature of Living Organisms', 'Activities of Living Things', 'Homeostasis', 'Growth and Development', 'Endocrine System', 'Respiration', 'Reproduction', 'Nutrition and Enzymes', 'Digestion', 'Excretion'] },
-  { id: 'bot105', code: 'BOT 105', title: 'Diversity of Plants', topics: ['Plant Forms (Habit)', 'Variations of Form Within and Between Habits', 'Plant Eco-Variations', 'Strategies of Diversity', 'Application of Diversity', 'Importance of Diversity'] },
-  { id: 'bot191', code: 'BOT 191', title: 'Practical Biology', topics: ['Practical Classes for BIO101 and BIO103'] },
-  { id: 'chm101', code: 'CHM 101', title: 'Intro to Physical Chemistry', topics: ['Atoms, Molecules and Structures', 'Electronic Configuration', 'Periodicity and Building Up of the Periodic Table', 'Chemical Reactions', 'Chemical Equations and Stoichiometry', 'Bonding and Intermolecular Forces', 'Kinetic Theory of Matter', 'Thermochemistry', "Simple Calculations Based on Hess's Law", 'Rate of Reaction', 'Chemical Equilibrium', 'Oxidation-Reduction Reactions', 'Applications of Equilibria, Including pH', 'Solubility of Ionic Solids', 'Electrochemistry', 'Corrosion'] },
-  { id: 'chm103', code: 'CHM 103', title: 'Organic Chemistry for Agriculture', topics: ['Hydrocarbons', 'Functional Groups', 'Nomenclature and Drawing of Structures', 'Isomerism and Stereoisomerism', 'Benzene Ring and Aromatic Compounds', 'Synthesis'] },
-  { id: 'chm191', code: 'CHM 191', title: 'Practical Chemistry I', topics: ['Acid-Base Titrations', 'Redox Titrations', 'Precipitation Titrations'] },
-  { id: 'csc101', code: 'CSC 101', title: 'Introduction to Computer', topics: ['History of Computer Science', 'Origin of Computing Machines', 'Computer Hardware', 'System Software', 'Operating Systems and Utilities', 'Application Software', 'Data Storage and Internal Representation', 'Bits and Character Representation', 'Concept of Data', 'Data Compression', 'Record File', 'Basic Models of File Processing'] },
-  { id: 'ets201', code: 'ETS 201', title: 'Entrepreneurship Studies I', topics: ['Historical Background of Entrepreneurship', 'Different Views of Entrepreneurship', 'Who Is an Entrepreneur?', 'What It Takes to Be an Entrepreneur', 'Choosing a Business Venture', 'Goal Setting', 'Psychological Theories', 'Sociological Theories', 'Anthropological Theories', 'Ecological Theories', 'Innovation Theories', 'Max Weber', 'McClelland', 'Schumpeter'] },
-  { id: 'gns101', code: 'GNS 101', title: 'Use of English', topics: ['Awareness Raising', 'Differences Between Formal and Informal English', 'Listening Skills', 'Speaking Skills', 'Word Classes', 'Correct Agreement in Grammatical Structures', 'Common Errors and Their Sources', 'Punctuation Marks', 'Reading Skills', 'Vocabulary Development', 'The Trials of Brother Jero', 'So Long a Letter'] },
-  { id: 'gns102', code: 'GNS 102', title: 'Intro to Nigerian History', topics: ['Methodology of History', 'Sources of Nigerian History', 'History of Non-Literate Societies', 'Early Nigerian Cultures (Nok, Igbo-Ukwu, Ife, Benin)', 'Pre-Colonial Societies', 'Trans-Saharan and Trans-Atlantic Slave Trade', 'Scramble for Africa', 'British Interest and Conquest in Nigeria', 'Colonial Rule and Its Impact', 'Decolonisation Process', 'Rise of Nationalism', 'Development After Independence'] },
-  { id: 'gns111', code: 'GNS 111', title: 'Intro to Social Problems', topics: ['Concepts of Sociology', 'Socialisation', 'Culture', 'Family', 'Marriage', 'Definition of Social Problems', 'Problems of Inequality', 'Prejudice', 'Discrimination', 'Ethnicism and Racism', 'Deviance', 'Substance Abuse', 'Environmental and Energy Problems', 'Population and Urbanisation', 'Health and HIV/AIDS'] },
-  { id: 'gns203', code: 'GNS 203', title: 'Use of Library', topics: ['Brief History of Libraries', 'Origin of Libraries', 'Types of Libraries', 'Types of Library Materials', 'Organisation of Literary Resources', 'Using Library Resources', 'Library Rules and Regulations', 'Study Skills', 'Copyright and Its Implications', 'Plagiarism', 'Bibliographies and Referencing'] },
-  { id: 'mce101', code: 'MCE 101', title: 'Intro to Engineering Drawing', topics: ['Lettering and Line Work', 'Angles', 'Triangles', 'Quadrilaterals', 'Inscribing a Circle', 'Inscribing Any Regular Polygon', 'Conic Sections', 'Drawing the True Shape of the Frustum', 'Development of Simple Objects', 'The Ellipse', 'Common Internal and External Tangents'] },
-  { id: 'mce102', code: 'MCE 102', title: 'Intro to Mechanical Engineering', topics: ['Definition of Mechanical Engineering', 'Branches of Mechanical Engineering', 'Design', 'Thermofluids', 'Manufacturing and Production', 'Industrial Engineering', 'Job Prospects'] },
-  { id: 'mce103', code: 'MCE 103', title: 'Elementary Mechanics', topics: ['Kinematics', 'Fundamental Laws of Mechanics', 'Statics and Dynamics', 'Work and Energy', 'Tutorials and Engineering Examples'] },
-  { id: 'mts101', code: 'MTS 101', title: 'Algebra', topics: ['Elementary Set Theory', 'Real Numbers', 'Indices', 'Logarithms', 'Surds', 'Mathematical Induction', 'Polynomials and Rational Expressions', 'Remainder and Factor Theorems', 'Partial Fractions', 'Inequalities', 'Theory of Quadratic Equations', 'Sequences and Series', 'Binomial Theorem', 'Matrices', 'Determinants', 'Complex Numbers', "De Moivre's Theorem"] },
-  { id: 'mts103', code: 'MTS 103', title: 'Vectors and Geometry', topics: ['Equations of Straight Lines', 'Equations of Lines and Planes in R³', 'Conic Sections (Circle, Parabola, Hyperbola, Ellipse)', 'Geometric Representation of Vectors', 'Addition and Scalar Multiplication of Vectors', 'Linear Independence', 'Scalar and Vector Products'] },
-  { id: 'mts104', code: 'MTS 104', title: 'Mechanics', topics: ['Vector Approach to Mechanics', 'Displacement, Speed, Velocity and Acceleration', "Newton's Laws of Motion", 'Work, Power and Energy', 'Conservation of Energy', 'Collision of Smooth Spheres', 'Simple Problems on Projectiles', 'Simple Pendulum', 'Simple Harmonic Motion', 'Equilibrium of Coplanar Forces', 'Laws of Friction', 'Moments of Inertia'] },
-  { id: 'mts105', code: 'MTS 105', title: 'Algebra and Trig for Agric', topics: ['Use of Mathematics in Agriculture', 'Elementary Set Theory', 'Operations with Real Numbers', 'Indices and Logarithms', 'Remainder and Factor Theorems', 'Partial Fractions', 'Equations and Inequalities', 'Sequences and Series', 'Binomial Theorem', 'Matrix Algebra', 'Elementary Trigonometry', 'Trigonometric Functions', 'Compound Angles'] },
-  { id: 'ntd103', code: 'NTD 103', title: 'Intro to Human Nutrition', topics: ['Roles of Dietetics Professionals', 'Patient-Dietetics Professional Relationship', 'Functional Foods', 'Culture and Dietetics', 'Definition and History of Nutrition', 'Carbohydrates', 'Fats', 'Proteins', 'Vitamins', 'Minerals', 'Water'] },
-  { id: 'pcp101', code: 'PCP 101', title: 'Intro to Plant Physiology', topics: ['Nature of Living Organisms', 'Plant Nutrition', 'Elements and Their Functions', 'Uptake of Nutrients', 'Photosynthesis', 'Nitrogen Cycle', 'Respiration', 'Plant Hormones', 'Homeostasis', 'Osmoregulation in Plants', 'Reproduction', 'Growth and Development', 'Flowering and Fruit Growth', 'Enzymes'] },
-  { id: 'pcp191', code: 'PCP 191', title: 'Basic Plant Physiology Practical', topics: ['Use and Handling of the Compound Microscope', 'Plant Cell Structure', 'Cell Division (Mitosis, Meiosis)', 'Plant Growth Analysis', 'Hormones and Growth Regulators', 'Bacteria, Fungi, Algae', 'Stomata', 'Tests for Carbohydrates, Proteins and Lipids'] },
-  { id: 'phs101', code: 'PHS 101', title: 'General Physics I', topics: ['Units and Dimensions', 'Rectilinear Motion', "Newton's Laws", 'Equilibrium of Moments', 'Friction', 'Motion in a Plane', 'Gravitation', 'Circular Motion', 'Simple Harmonic Motion', 'Work and Energy', 'Conservation of Energy', 'Elasticity', 'Young\'s Modulus', 'Hydrostatics', 'Temperature and Heat', 'Laws of Thermodynamics'] },
-  { id: 'phs102', code: 'PHS 102', title: 'General Physics II', topics: ['Electric Charges', 'Electric Fields', 'Electric Potential', "Coulomb's Law", 'Direct Current', 'Measuring Instruments', 'Chemical, Thermal and Magnetic Effects', 'Electromagnetic Waves', 'Interference', 'Diffraction', 'Polarisation', 'Radiation and the Photon', 'Atomic Theory', 'Radioactivity'] },
-  { id: 'phs105', code: 'PHS 105', title: 'Physics for Agric Sciences', topics: ['Linear Motion', 'Motion in a Circle', 'Simple Harmonic Motion', 'Gravitation', 'Statics and Hydrostatics', 'Elasticity', 'Friction', 'Viscosity', 'Surface Tension', 'Heat and Temperature', 'Gas Laws', 'Kinetic Theory of Matter', 'Heat Transfer'] },
-  { id: 'phs191', code: 'PHS 191', title: 'Physics Laboratory', topics: ['Selected Experiments on Mechanics', 'Heat and Properties of Matter', 'Basic Experimental Techniques', 'Observations and Measurements', 'Graphical Representation', 'Error Analysis'] },
-  { id: 'sts101', code: 'STS 101', title: 'Descriptive Statistics', topics: ['Basic Statistical Concepts', 'Types of Data', 'Sources of Data Collection', 'Presentation of Data (Tables, Graphs)', 'Errors and Approximations', 'Frequency Distributions', 'Measures of Location', 'Measures of Dispersion', 'Skewness and Kurtosis'] },
-  { id: 'sts102', code: 'STS 102', title: 'Introduction to Statistics', topics: ['Measures of Location and Dispersion', 'Algebra of Sets', 'Probability Set Functions', 'Sample Space and Events', 'Combinatorial Methods', 'Distribution Functions', 'Binomial Distribution', 'Normal Distribution', 'Poisson Distribution', 'Linear Regression', 'Correlation'] },
-  { id: 'sts111', code: 'STS 111', title: 'Probability I', topics: ['Generation of Statistical Events', 'Combinatorial Methods', 'Elementary Principles of Probability', 'Probability Laws', 'Random Variables', 'Bernoulli Distribution', 'Hypergeometric Distribution', 'Expectations and Moments'] },
-  { id: 'zoo111', code: 'ZOO 111', title: 'The Mammalian Body', topics: ['Anatomy and Physiology of the Mammal', 'Adaptation to the Environment', 'External Features', 'Skeletal System', 'Muscular System', 'Digestion and Absorption', 'Nutrition', 'Gas Exchange and Transport', 'Blood and Circulatory System', 'Kidney and Homeostasis', 'Nervous and Chemical Coordination', 'Reproduction in Humans'] }
-];
+  const RAW_SYLLABUS = [
+    { id: 'cos101', code: 'COS 101', title: 'Intro to Computer Science', topics: ['Definition and history of computer', 'Basic Computing Concepts', 'Basic Components of Computer', 'Boolean Algebra, Fundamentals of Truth Tables and Precedence', 'Diverse and Growing Computers and Digital Applications', 'The Internet: Its Application and Impact on the World Today', 'Job Specializations for Computing Science Professionals', 'Computer Software', 'Operating System'] },
+    { id: 'bio101', code: 'BIO 101', title: 'General Biology', topics: ['Living Things, Characteristics and Reproduction', 'Cell Structure and Organisation: Functions of Cellular Organelles', 'Chromosomes and Genes', 'Elements of Ecology'] },
+    { id: 'mat101', code: 'MAT 101', title: 'Mathematics', topics: ['Set Theory and Venn Diagram', 'Number System', 'Quadratic Equation', 'Sequence and Series', 'Mathematical Induction', 'Binomial Theorem', 'Complex Number', 'Circular Measure', 'Trigonometry Function of Angle'] },
+    { id: 'phy101', code: 'PHY 101', title: 'Physics', topics: ['Space and Time; Units and Dimension', 'Vectors and Scalars; Differentiation of Vectors', 'Kinematics', "Newton's Laws of Motion", 'Relative Motion, Equations of Motion, Application of Newtonian Mechanics', 'Conservation Principles in Physics', 'System of Particles, Centre of Mass', 'Circular Motion, Moment of Inertia, Rotational Motion', 'Coordinate Systems, Polar Coordinates, Conservation of Angular Momentum', 'Gravitational Force'] },
+    { id: 'gst111', code: 'GST 111', title: 'General Studies', topics: ['Sound Patterns in the English Language', 'English Word Classes', 'Sentence Structure in English', 'Grammar and Usage', 'Logical and Critical Thinking', 'Ethical Considerations', 'Writing Activities', 'Comprehension Strategies', 'Information and Communication Technology', 'Language Skills for Effective Communication', 'Public Speaking and Listening', 'Word Formation / Vocabulary Development', 'Lexis and Morphology', 'Report Writing', 'Argumentation and Refutation Skills', 'Stress and Rhythm in English'] },
+    { id: 'abe106', code: 'ABE 106', title: 'Elementary Fluid Flow', topics: ['Hydrostatics', 'Hydrodynamics', 'Streamlines', 'Bernoulli and Continuity Equations', 'Turbulence', 'Reynolds Number', 'Viscosity', 'Laminar Flow', "Poiseuille's Equation", 'Surface Tension', 'Adhesion and Cohesion', 'Capillarity'] },
+    { id: 'anp101', code: 'ANP 101', title: 'Introductory Animal Physiology', topics: ['Characteristics of Living Things', 'Cellular Basis of Life', 'Cell Organelles', 'Cell Cycle', 'Cell Division', 'Cell Growth', 'Cell Death', 'Classification of Animal Kingdom', 'Grades of Organisation', 'Protozoa', 'Coelenterata', 'Porifera', 'Platyhelminthes', 'Nematoda', 'Annelida', 'Mollusca', 'Arthropoda', 'Echinodermata', 'Chordata', 'Homeostasis'] },
+    { id: 'bio103', code: 'BIO 103', title: 'Introductory Physiology', topics: ['Nature of Living Organisms', 'Activities of Living Things', 'Homeostasis', 'Growth and Development', 'Endocrine System', 'Respiration', 'Reproduction', 'Nutrition and Enzymes', 'Digestion', 'Excretion'] },
+    { id: 'bot105', code: 'BOT 105', title: 'Diversity of Plants', topics: ['Plant Forms (Habit)', 'Variations of Form Within and Between Habits', 'Plant Eco-Variations', 'Strategies of Diversity', 'Application of Diversity', 'Importance of Diversity'] },
+    { id: 'bot191', code: 'BOT 191', title: 'Practical Biology', topics: ['Practical Classes for BIO101 and BIO103'] },
+    { id: 'chm101', code: 'CHM 101', title: 'Intro to Physical Chemistry', topics: ['Atoms, Molecules and Structures', 'Electronic Configuration', 'Periodicity and Building Up of the Periodic Table', 'Chemical Reactions', 'Chemical Equations and Stoichiometry', 'Bonding and Intermolecular Forces', 'Kinetic Theory of Matter', 'Thermochemistry', "Simple Calculations Based on Hess's Law", 'Rate of Reaction', 'Chemical Equilibrium', 'Oxidation-Reduction Reactions', 'Applications of Equilibria, Including pH', 'Solubility of Ionic Solids', 'Electrochemistry', 'Corrosion'] },
+    { id: 'chm103', code: 'CHM 103', title: 'Organic Chemistry for Agriculture', topics: ['Hydrocarbons', 'Functional Groups', 'Nomenclature and Drawing of Structures', 'Isomerism and Stereoisomerism', 'Benzene Ring and Aromatic Compounds', 'Synthesis'] },
+    { id: 'chm191', code: 'CHM 191', title: 'Practical Chemistry I', topics: ['Acid-Base Titrations', 'Redox Titrations', 'Precipitation Titrations'] },
+    { id: 'csc101', code: 'CSC 101', title: 'Introduction to Computer', topics: ['History of Computer Science', 'Origin of Computing Machines', 'Computer Hardware', 'System Software', 'Operating Systems and Utilities', 'Application Software', 'Data Storage and Internal Representation', 'Bits and Character Representation', 'Concept of Data', 'Data Compression', 'Record File', 'Basic Models of File Processing'] },
+    { id: 'ets201', code: 'ETS 201', title: 'Entrepreneurship Studies I', topics: ['Historical Background of Entrepreneurship', 'Different Views of Entrepreneurship', 'Who Is an Entrepreneur?', 'What It Takes to Be an Entrepreneur', 'Choosing a Business Venture', 'Goal Setting', 'Psychological Theories', 'Sociological Theories', 'Anthropological Theories', 'Ecological Theories', 'Innovation Theories', 'Max Weber', 'McClelland', 'Schumpeter'] },
+    { id: 'gns101', code: 'GNS 101', title: 'Use of English', topics: ['Awareness Raising', 'Differences Between Formal and Informal English', 'Listening Skills', 'Speaking Skills', 'Word Classes', 'Correct Agreement in Grammatical Structures', 'Common Errors and Their Sources', 'Punctuation Marks', 'Reading Skills', 'Vocabulary Development', 'The Trials of Brother Jero', 'So Long a Letter'] },
+    { id: 'gns102', code: 'GNS 102', title: 'Intro to Nigerian History', topics: ['Methodology of History', 'Sources of Nigerian History', 'History of Non-Literate Societies', 'Early Nigerian Cultures (Nok, Igbo-Ukwu, Ife, Benin)', 'Pre-Colonial Societies', 'Trans-Saharan and Trans-Atlantic Slave Trade', 'Scramble for Africa', 'British Interest and Conquest in Nigeria', 'Colonial Rule and Its Impact', 'Decolonisation Process', 'Rise of Nationalism', 'Development After Independence'] },
+    { id: 'gns111', code: 'GNS 111', title: 'Intro to Social Problems', topics: ['Concepts of Sociology', 'Socialisation', 'Culture', 'Family', 'Marriage', 'Definition of Social Problems', 'Problems of Inequality', 'Prejudice', 'Discrimination', 'Ethnicism and Racism', 'Deviance', 'Substance Abuse', 'Environmental and Energy Problems', 'Population and Urbanisation', 'Health and HIV/AIDS'] },
+    { id: 'gns203', code: 'GNS 203', title: 'Use of Library', topics: ['Brief History of Libraries', 'Origin of Libraries', 'Types of Libraries', 'Types of Library Materials', 'Organisation of Literary Resources', 'Using Library Resources', 'Library Rules and Regulations', 'Study Skills', 'Copyright and Its Implications', 'Plagiarism', 'Bibliographies and Referencing'] },
+    { id: 'mce101', code: 'MCE 101', title: 'Intro to Engineering Drawing', topics: ['Lettering and Line Work', 'Angles', 'Triangles', 'Quadrilaterals', 'Inscribing a Circle', 'Inscribing Any Regular Polygon', 'Conic Sections', 'Drawing the True Shape of the Frustum', 'Development of Simple Objects', 'The Ellipse', 'Common Internal and External Tangents'] },
+    { id: 'mce102', code: 'MCE 102', title: 'Intro to Mechanical Engineering', topics: ['Definition of Mechanical Engineering', 'Branches of Mechanical Engineering', 'Design', 'Thermofluids', 'Manufacturing and Production', 'Industrial Engineering', 'Job Prospects'] },
+    { id: 'mce103', code: 'MCE 103', title: 'Elementary Mechanics', topics: ['Kinematics', 'Fundamental Laws of Mechanics', 'Statics and Dynamics', 'Work and Energy', 'Tutorials and Engineering Examples'] },
+    { id: 'mts101', code: 'MTS 101', title: 'Algebra', topics: ['Elementary Set Theory', 'Real Numbers', 'Indices', 'Logarithms', 'Surds', 'Mathematical Induction', 'Polynomials and Rational Expressions', 'Remainder and Factor Theorems', 'Partial Fractions', 'Inequalities', 'Theory of Quadratic Equations', 'Sequences and Series', 'Binomial Theorem', 'Matrices', 'Determinants', 'Complex Numbers', "De Moivre's Theorem"] },
+    { id: 'mts103', code: 'MTS 103', title: 'Vectors and Geometry', topics: ['Equations of Straight Lines', 'Equations of Lines and Planes in R³', 'Conic Sections (Circle, Parabola, Hyperbola, Ellipse)', 'Geometric Representation of Vectors', 'Addition and Scalar Multiplication of Vectors', 'Linear Independence', 'Scalar and Vector Products'] },
+    { id: 'mts104', code: 'MTS 104', title: 'Mechanics', topics: ['Vector Approach to Mechanics', 'Displacement, Speed, Velocity and Acceleration', "Newton's Laws of Motion", 'Work, Power and Energy', 'Conservation of Energy', 'Collision of Smooth Spheres', 'Simple Problems on Projectiles', 'Simple Pendulum', 'Simple Harmonic Motion', 'Equilibrium of Coplanar Forces', 'Laws of Friction', 'Moments of Inertia'] },
+    { id: 'mts105', code: 'MTS 105', title: 'Algebra and Trig for Agric', topics: ['Use of Mathematics in Agriculture', 'Elementary Set Theory', 'Operations with Real Numbers', 'Indices and Logarithms', 'Remainder and Factor Theorems', 'Partial Fractions', 'Equations and Inequalities', 'Sequences and Series', 'Binomial Theorem', 'Matrix Algebra', 'Elementary Trigonometry', 'Trigonometric Functions', 'Compound Angles'] },
+    { id: 'ntd103', code: 'NTD 103', title: 'Intro to Human Nutrition', topics: ['Roles of Dietetics Professionals', 'Patient-Dietetics Professional Relationship', 'Functional Foods', 'Culture and Dietetics', 'Definition and History of Nutrition', 'Carbohydrates', 'Fats', 'Proteins', 'Vitamins', 'Minerals', 'Water'] },
+    { id: 'pcp101', code: 'PCP 101', title: 'Intro to Plant Physiology', topics: ['Nature of Living Organisms', 'Plant Nutrition', 'Elements and Their Functions', 'Uptake of Nutrients', 'Photosynthesis', 'Nitrogen Cycle', 'Respiration', 'Plant Hormones', 'Homeostasis', 'Osmoregulation in Plants', 'Reproduction', 'Growth and Development', 'Flowering and Fruit Growth', 'Enzymes'] },
+    { id: 'pcp191', code: 'PCP 191', title: 'Basic Plant Physiology Practical', topics: ['Use and Handling of the Compound Microscope', 'Plant Cell Structure', 'Cell Division (Mitosis, Meiosis)', 'Plant Growth Analysis', 'Hormones and Growth Regulators', 'Bacteria, Fungi, Algae', 'Stomata', 'Tests for Carbohydrates, Proteins and Lipids'] },
+    { id: 'phs101', code: 'PHS 101', title: 'General Physics I', topics: ['Units and Dimensions', 'Rectilinear Motion', "Newton's Laws", 'Equilibrium of Moments', 'Friction', 'Motion in a Plane', 'Gravitation', 'Circular Motion', 'Simple Harmonic Motion', 'Work and Energy', 'Conservation of Energy', 'Elasticity', "Young's Modulus", 'Hydrostatics', 'Temperature and Heat', 'Laws of Thermodynamics'] },
+    { id: 'phs102', code: 'PHS 102', title: 'General Physics II', topics: ['Electric Charges', 'Electric Fields', 'Electric Potential', "Coulomb's Law", 'Direct Current', 'Measuring Instruments', 'Chemical, Thermal and Magnetic Effects', 'Electromagnetic Waves', 'Interference', 'Diffraction', 'Polarisation', 'Radiation and the Photon', 'Atomic Theory', 'Radioactivity'] },
+    { id: 'phs105', code: 'PHS 105', title: 'Physics for Agric Sciences', topics: ['Linear Motion', 'Motion in a Circle', 'Simple Harmonic Motion', 'Gravitation', 'Statics and Hydrostatics', 'Elasticity', 'Friction', 'Viscosity', 'Surface Tension', 'Heat and Temperature', 'Gas Laws', 'Kinetic Theory of Matter', 'Heat Transfer'] },
+    { id: 'phs191', code: 'PHS 191', title: 'Physics Laboratory', topics: ['Selected Experiments on Mechanics', 'Heat and Properties of Matter', 'Basic Experimental Techniques', 'Observations and Measurements', 'Graphical Representation', 'Error Analysis'] },
+    { id: 'sts101', code: 'STS 101', title: 'Descriptive Statistics', topics: ['Basic Statistical Concepts', 'Types of Data', 'Sources of Data Collection', 'Presentation of Data (Tables, Graphs)', 'Errors and Approximations', 'Frequency Distributions', 'Measures of Location', 'Measures of Dispersion', 'Skewness and Kurtosis'] },
+    { id: 'sts102', code: 'STS 102', title: 'Introduction to Statistics', topics: ['Measures of Location and Dispersion', 'Algebra of Sets', 'Probability Set Functions', 'Sample Space and Events', 'Combinatorial Methods', 'Distribution Functions', 'Binomial Distribution', 'Normal Distribution', 'Poisson Distribution', 'Linear Regression', 'Correlation'] },
+    { id: 'sts111', code: 'STS 111', title: 'Probability I', topics: ['Generation of Statistical Events', 'Combinatorial Methods', 'Elementary Principles of Probability', 'Probability Laws', 'Random Variables', 'Bernoulli Distribution', 'Hypergeometric Distribution', 'Expectations and Moments'] },
+    { id: 'zoo111', code: 'ZOO 111', title: 'The Mammalian Body', topics: ['Anatomy and Physiology of the Mammal', 'Adaptation to the Environment', 'External Features', 'Skeletal System', 'Muscular System', 'Digestion and Absorption', 'Nutrition', 'Gas Exchange and Transport', 'Blood and Circulatory System', 'Kidney and Homeostasis', 'Nervous and Chemical Coordination', 'Reproduction in Humans'] }
+  ];
 
-// Automatically generate the full course structure for the app
-const COURSES = RAW_SYLLABUS.map((course, i) => {
-  return {
+  const COURSES = RAW_SYLLABUS.map((course, i) => ({
     id: course.id,
     code: course.code,
     title: course.title,
     subtitle: '100 Level Course',
     icon: ICONS[i % ICONS.length],
     color: COLORS[i % COLORS.length],
-    topics: course.topics.map((topicTitle, j) => {
-      return {
-        id: course.id + '-t' + (j + 1),
-        title: topicTitle,
-        desc: 'Click to explore ' + topicTitle,
-        mins: 5,
-        intro: 'Welcome to ' + topicTitle + '. This topic is part of your ' + course.code + ' syllabus.',
-        objectives: [
-          'Understand the core concepts of ' + topicTitle,
-          'Identify key definitions and terms',
-          'Apply this knowledge to your coursework'
-        ],
-        sections: [
-          { h: 'Overview', p: 'This section covers **' + topicTitle + '**. The AI tutor will guide you through the material step by step.' },
-          { h: 'Key Concepts', p: 'We will dive into the core principles. Ask the AI tutor for examples if you need more clarity.' },
-          { h: 'Practical Applications', p: 'Understanding ' + topicTitle + ' is crucial for your exams. Let\'s explore how this applies practically.' }
-        ],
-        concepts: [
-          { t: 'Primary Definition', d: 'The foundational meaning of ' + topicTitle + '.' },
-          { t: 'Important Process', d: 'The steps involved in executing ' + topicTitle + ' correctly.' }
-        ],
-        examples: [
-          'An example of ' + topicTitle + ' in academic study.',
-          'How ' + topicTitle + ' is typically tested in exams.'
-        ],
-        quiz: [
-          { q: 'What is the main focus of ' + topicTitle + '?', o: ['To memorize facts', 'To understand the underlying concepts', 'To skip class', 'To fail the exam'], a: 1, e: 'Understanding the core concepts is always the main goal.' }
-        ]
-      };
-    })
-  };
-});
-/* ==========================================================
-     JAVASCRIPT: LOCAL STORAGE
-     ========================================================== */
-  const STORAGE_KEY = 'nexalearn.progress.v2';
+    topics: course.topics.map((topicTitle, j) => ({
+      id: course.id + '-t' + (j + 1),
+      title: topicTitle,
+      desc: 'Click to explore ' + topicTitle,
+      mins: 5,
+      intro: 'Welcome to ' + topicTitle + '. This topic is part of your ' + course.code + ' syllabus.',
+      objectives: [
+        'Understand the core concepts of ' + topicTitle,
+        'Identify key definitions and terms',
+        'Apply this knowledge to your coursework'
+      ],
+      sections: [
+        { h: 'Overview', p: 'This section covers **' + topicTitle + '**. The AI tutor will guide you through the material step by step.' },
+        { h: 'Key Concepts', p: 'We will dive into the core principles. Ask the AI tutor for examples if you need more clarity.' },
+        { h: 'Practical Applications', p: 'Understanding ' + topicTitle + " is crucial for your exams. Let's explore how this applies practically." }
+      ],
+      concepts: [
+        { t: 'Primary Definition', d: 'The foundational meaning of ' + topicTitle + '.' },
+        { t: 'Important Process', d: 'The steps involved in executing ' + topicTitle + ' correctly.' }
+      ],
+      examples: [
+        'An example of ' + topicTitle + ' in academic study.',
+        'How ' + topicTitle + ' is typically tested in exams.'
+      ],
+      quiz: [
+        { q: 'What is the main focus of ' + topicTitle + '?', o: ['To memorize facts', 'To understand the underlying concepts', 'To skip class', 'To fail the exam'], a: 1, e: 'Understanding the core concepts is always the main goal.' }
+      ]
+    }))
+  }));
 
-  const AUTH_KEY = 'nexalearn.users';
-const SESSION_KEY = 'nexalearn.session';
-const PROGRESS_KEY = 'nexalearn.progress.';
+  const DEFAULT_COURSE_ID = COURSES[0].id;
+  const DEFAULT_TOPIC_ID = COURSES[0].topics[0].id;
 
-function getUsers() {
-  try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || {}; } catch { return {}; }
-}
-function saveUsers(users) { localStorage.setItem(AUTH_KEY, JSON.stringify(users)); }
-
-let currentUserEmail = localStorage.getItem(SESSION_KEY);
-let progress = {};
-
-function loadProgress() {
-  if (!currentUserEmail) return {};
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY + currentUserEmail);
-    if (!raw) return { completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark', activeCourses: [], onboarded: true };
-    return JSON.parse(raw);
-  } catch { return { completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark', activeCourses: [], onboarded: true }; }
-}
-
-function saveProgress() {
-  if (currentUserEmail) {
-    localStorage.setItem(PROGRESS_KEY + currentUserEmail, JSON.stringify(progress));
-  }
-     }
   /* ==========================================================
-     JAVASCRIPT: STATE + HELPERS
+     AI ENDPOINT
+     ========================================================== */
+  const AI_URL = 'https://weathered-cloud-c9b4.mubbyomosanya.workers.dev';
+  const AI_TIMEOUT_MS = 15000;
+
+  async function postAI(messages, context, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || AI_TIMEOUT_MS);
+    try {
+      const res = await fetch(AI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: messages, context: context || {} }),
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      return String(data.reply || '').trim();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ==========================================================
+     STORAGE
+     ========================================================== */
+  const AUTH_KEY = 'nexalearn.users';
+  const SESSION_KEY = 'nexalearn.session';
+  const PROGRESS_KEY = 'nexalearn.progress.';
+
+  function safeSet(key, value) {
+    try { localStorage.setItem(key, value); return true; }
+    catch (e) { console.warn('[storage] write failed', e); showToast('Could not save — storage unavailable.', 'error'); return false; }
+  }
+
+  function getUsers() {
+    try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function saveUsers(users) { return safeSet(AUTH_KEY, JSON.stringify(users)); }
+
+  // Factory, so no object is ever shared between resets.
+  function defaultProgress() {
+    return { completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark', activeCourses: [], onboarded: false };
+  }
+
+  let currentUserEmail = null;
+  try { currentUserEmail = localStorage.getItem(SESSION_KEY); } catch (e) {}
+  let progress = defaultProgress();
+
+  function normalizeProgress(p) {
+    const base = defaultProgress();
+    const src = (p && typeof p === 'object') ? p : {};
+    const out = Object.assign(base, src);
+    if (!out.completed || typeof out.completed !== 'object') out.completed = {};
+    if (!out.startedCourses || typeof out.startedCourses !== 'object') out.startedCourses = {};
+    if (!Array.isArray(out.quizzes)) out.quizzes = [];
+    out.activeCourses = Array.isArray(out.activeCourses) ? out.activeCourses.filter(id => getCourse(id)) : [];
+    if (out.theme !== 'light' && out.theme !== 'dark') out.theme = 'dark';
+    out.onboarded = !!out.onboarded;
+    return out;
+  }
+
+  function loadProgress() {
+    if (!currentUserEmail) return defaultProgress();
+    try {
+      return normalizeProgress(JSON.parse(localStorage.getItem(PROGRESS_KEY + currentUserEmail)));
+    } catch (e) { return defaultProgress(); }
+  }
+
+  function saveProgress() {
+    if (currentUserEmail) safeSet(PROGRESS_KEY + currentUserEmail, JSON.stringify(progress));
+  }
+
+  /* ==========================================================
+     STATE + HELPERS
      ========================================================== */
   const state = {
     stack: [],
@@ -1597,7 +1635,8 @@ function saveProgress() {
     busy: false,
     pendingQuestion: null,
     quiz: null,
-    aiMode: 'simulated'  // 'live' | 'simulated'
+    quizReq: 0,
+    aiMode: 'simulated'
   };
 
   function getCourse(courseId) { return COURSES.find(c => c.id === courseId) || null; }
@@ -1617,9 +1656,12 @@ function saveProgress() {
     const done = course.topics.filter(t => progress.completed[t.id]).length;
     return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
   }
+  function activeCourseList() {
+    return COURSES.filter(c => progress.activeCourses.includes(c.id));
+  }
 
   /* ==========================================================
-     JAVASCRIPT: VIEWPORT SYNC (mobile keyboard)
+     VIEWPORT SYNC (mobile keyboard)
      ========================================================== */
   function syncViewport() {
     const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
@@ -1631,7 +1673,7 @@ function saveProgress() {
   }
 
   /* ==========================================================
-     JAVASCRIPT: NAVIGATION
+     NAVIGATION
      ========================================================== */
   const TABBAR_SCREENS = ['home', 'learn', 'practice', 'profile'];
 
@@ -1642,12 +1684,14 @@ function saveProgress() {
     state.currentScreen = name;
 
     const tabbar = $('#tabbar');
-    if (TABBAR_SCREENS.indexOf(name) !== -1) {
-      tabbar.classList.remove('is-hidden');
-      document.body.classList.remove('no-tabbar');
-    } else {
-      tabbar.classList.add('is-hidden');
-      document.body.classList.add('no-tabbar');
+    if (tabbar) {
+      if (TABBAR_SCREENS.indexOf(name) !== -1) {
+        tabbar.classList.remove('is-hidden');
+        document.body.classList.remove('no-tabbar');
+      } else {
+        tabbar.classList.add('is-hidden');
+        document.body.classList.add('no-tabbar');
+      }
     }
 
     $$('.tab').forEach(t => t.classList.toggle('is-active', t.dataset.nav === name));
@@ -1683,47 +1727,40 @@ function saveProgress() {
     }
   }
 
+  // Route a freshly authenticated user to onboarding or home.
+  function enterApp() {
+    state.stack = [];
+    applyTheme(progress.theme);
+    if (progress.onboarded && progress.activeCourses.length) {
+      renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
+      showScreen('home');
+    } else {
+      showScreen('onboarding');
+    }
+  }
+
   /* ==========================================================
-     JAVASCRIPT: AI STATUS
+     AI STATUS
      ========================================================== */
+  function setBadge(el, mode) {
+    if (!el) return;
+    el.classList.remove('ai-status--live', 'ai-status--simulated', 'ai-status--error');
+    const label = el.querySelector('.ai-status__label');
+    if (mode === 'live') { el.classList.add('ai-status--live'); if (label) label.textContent = 'Live'; }
+    else if (mode === 'error') { el.classList.add('ai-status--error'); if (label) label.textContent = 'Offline'; }
+    else { el.classList.add('ai-status--simulated'); if (label) label.textContent = 'Simulated'; }
+  }
+
   function setAIStatus(mode) {
     state.aiMode = mode;
-    const el = $('#ai-status');
-    if (el) {
-      el.classList.remove('ai-status--live', 'ai-status--simulated', 'ai-status--error');
-      const label = el.querySelector('.ai-status__label');
-      if (mode === 'live') {
-        el.classList.add('ai-status--live');
-        if (label) label.textContent = 'Live';
-      } else if (mode === 'error') {
-        el.classList.add('ai-status--error');
-        if (label) label.textContent = 'Offline';
-      } else {
-        el.classList.add('ai-status--simulated');
-        if (label) label.textContent = 'Simulated';
-      }
-    }
+    setBadge($('#ai-status'), mode);
     updateSettingsAIStatus(mode);
   }
 
   function updateSettingsAIStatus(mode) {
-    const badge = $('#settings-ai-badge');
+    setBadge($('#settings-ai-badge'), mode);
     const text = $('#settings-ai-status');
     const hint = $('#ai-config-hint');
-    if (badge) {
-      badge.classList.remove('ai-status--live', 'ai-status--simulated', 'ai-status--error');
-      const label = badge.querySelector('.ai-status__label');
-      if (mode === 'live') {
-        badge.classList.add('ai-status--live');
-        if (label) label.textContent = 'Live';
-      } else if (mode === 'error') {
-        badge.classList.add('ai-status--error');
-        if (label) label.textContent = 'Offline';
-      } else {
-        badge.classList.add('ai-status--simulated');
-        if (label) label.textContent = 'Simulated';
-      }
-    }
     if (text) {
       text.textContent = mode === 'live'
         ? 'Connected — replies come from Groq.'
@@ -1731,13 +1768,11 @@ function saveProgress() {
           ? 'Connection failed — using offline tutor.'
           : 'Offline tutor — no API connection.';
     }
-    if (hint) {
-      hint.textContent = mode === 'live' ? 'Live · Groq' : 'Simulated mode';
-    }
+    if (hint) hint.textContent = mode === 'live' ? 'Live · Groq' : 'Simulated mode';
   }
 
   /* ==========================================================
-     JAVASCRIPT: HOME
+     HOME
      ========================================================== */
   function renderHome() {
     renderContinueCard();
@@ -1747,128 +1782,114 @@ function saveProgress() {
   }
 
   function renderContinueCard() {
-  const host = $('#continue-card');
-  if (!host) return;
+    const host = $('#continue-card');
+    if (!host) return;
 
-  // Get the active courses
-  const activeCourses = COURSES.filter(c => progress.activeCourses && progress.activeCourses.includes(c.id));
-  
-  // If they have no courses selected, hide the card
-  if (activeCourses.length === 0) {
-    host.innerHTML = '';
-    return;
+    const active = activeCourseList();
+    if (active.length === 0) { host.innerHTML = ''; return; }
+
+    let entry = progress.lastTopicId ? findTopicById(progress.lastTopicId) : null;
+    if (!entry || !active.some(c => c.id === entry.course.id)) {
+      entry = { course: active[0], topic: active[0].topics[0] };
+    }
+
+    const course = entry.course;
+    const topic = entry.topic;
+    const p = courseProgress(course);
+
+    host.innerHTML =
+      '<div class="continue">' +
+        '<span class="continue__label">Continue Learning</span>' +
+        '<div class="continue__code">' + esc(course.code) + '</div>' +
+        '<div class="continue__title">' + esc(course.title) + '</div>' +
+        '<div class="continue__topic">' + esc(topic.title) + ' · Continue where you left off.</div>' +
+        '<div class="continue__bar">' +
+          '<div class="bar"><div class="bar__fill" style="width:' + p.pct + '%"></div></div>' +
+          '<div class="continue__meta"><span>' + p.done + ' of ' + p.total + ' topics</span><span>' + p.pct + '%</span></div>' +
+        '</div>' +
+        '<button class="btn btn--primary" data-action="continue-learning" data-course="' + esc(course.id) + '" data-topic="' + esc(topic.id) + '">Continue Learning</button>' +
+      '</div>';
   }
-
-  let entry = progress.lastTopicId ? findTopicById(progress.lastTopicId) : null;
-  
-  // If the last topic belongs to a course they just removed, or there is no last topic, pick the first active course
-  if (!entry || !activeCourses.some(c => c.id === entry.course.id)) {
-    const firstCourse = activeCourses[0];
-    entry = { course: firstCourse, topic: firstCourse.topics[0] };
-  }
-
-  const course = entry.course;
-  const topic = entry.topic;
-  const p = courseProgress(course);
-
-  host.innerHTML =
-    '<div class="continue">' +
-      '<span class="continue__label">Continue Learning</span>' +
-      '<div class="continue__code">' + esc(course.code) + '</div>' +
-      '<div class="continue__title">' + esc(course.title) + '</div>' +
-      '<div class="continue__topic">' + esc(topic.title) + ' · Continue where you left off.</div>' +
-      '<div class="continue__bar">' +
-        '<div class="bar"><div class="bar__fill" style="width:' + p.pct + '%"></div></div>' +
-        '<div class="continue__meta"><span>' + p.done + ' of ' + p.total + ' topics</span><span>' + p.pct + '%</span></div>' +
-      '</div>' +
-      '<button class="btn btn--primary" data-action="continue-learning" data-course="' + course.id + '" data-topic="' + topic.id + '">Continue Learning</button>' +
-    '</div>';
-}
 
   function renderHomeCourses() {
-  const host = $('#home-courses');
-  if (!host) return;
-  
-  // Filter courses to only show the ones the student selected
-  const myCourses = COURSES.filter(c => progress.activeCourses && progress.activeCourses.includes(c.id));
-  
-  if (myCourses.length === 0) {
-    host.innerHTML = '<p class="muted small" style="grid-column: span 2; text-align:center; padding:20px;">No courses selected. You can add them in Settings.</p>';
-    return;
-  }
+    const host = $('#home-courses');
+    if (!host) return;
+    const myCourses = activeCourseList();
 
-  host.innerHTML = myCourses.map(function (c) {
-    const p = courseProgress(c);
-    return '<button class="course-card" data-course="' + c.id + '">' +
-      '<span class="course-icon" style="--ic:' + c.color + '"><i data-lucide="' + c.icon + '"></i></span>' +
-      '<span class="course-card__body">' +
-        '<span class="course-card__code">' + esc(c.code) + '</span>' +
-        '<span class="course-card__title">' + esc(c.title) + '</span>' +
-        '<span class="course-card__code" style="color:var(--muted)">' + p.done + '/' + p.total + ' topics</span>' +
-      '</span>' +
-    '</button>';
-  }).join('');
-  refreshIcons();
-}
-  /* ==========================================================
-     JAVASCRIPT: LEARN
-     ========================================================== */
-  function renderLearn(query) {
-  const q = String(query || '').trim().toLowerCase();
-  const host = $('#learn-courses');
-  const empty = $('#learn-empty');
-  if (!host) return;
-
-  // Only show courses the user selected during onboarding
-  const availableCourses = COURSES.filter(c => 
-    !progress.activeCourses || progress.activeCourses.includes(c.id)
-  );
-
-  const matches = availableCourses.filter(function (c) {
-    if (!q) return true;
-    if (c.code.toLowerCase().indexOf(q) !== -1) return true;
-    if (c.title.toLowerCase().indexOf(q) !== -1) return true;
-    if (c.subtitle.toLowerCase().indexOf(q) !== -1) return true;
-    return c.topics.some(t => t.title.toLowerCase().indexOf(q) !== -1 || t.desc.toLowerCase().indexOf(q) !== -1);
-  });
-
-  if (!matches.length) {
-    host.innerHTML = '';
-    if (empty) {
-      empty.classList.remove('hidden');
-      // If they have no courses at all, tell them to go to settings
-      if (availableCourses.length === 0) {
-        empty.innerHTML = '<i data-lucide="book-open"></i><p>No courses selected</p><span>Go to Settings to add your courses.</span>';
-      } else {
-        empty.innerHTML = '<i data-lucide="circle-help"></i><p>No matching courses found.</p><span>Try a different course code or topic name.</span>';
-      }
+    if (myCourses.length === 0) {
+      host.innerHTML = '<p class="muted small" style="grid-column: span 2; text-align:center; padding:20px;">No courses selected. You can add them in Settings.</p>';
+      return;
     }
+
+    host.innerHTML = myCourses.map(function (c) {
+      const p = courseProgress(c);
+      return '<button class="course-card" data-course="' + esc(c.id) + '">' +
+        '<span class="course-icon" style="--ic:' + c.color + '"><i data-lucide="' + c.icon + '"></i></span>' +
+        '<span class="course-card__body">' +
+          '<span class="course-card__code">' + esc(c.code) + '</span>' +
+          '<span class="course-card__title">' + esc(c.title) + '</span>' +
+          '<span class="course-card__code" style="color:var(--muted)">' + p.done + '/' + p.total + ' topics</span>' +
+        '</span>' +
+      '</button>';
+    }).join('');
     refreshIcons();
-    return;
-  }
-  
-  if (empty) {
-    empty.classList.add('hidden');
-    // Reset the empty state back to default for next time
-    empty.innerHTML = '<i data-lucide="circle-help"></i><p>No matching courses found.</p><span>Try a different course code or topic name.</span>';
   }
 
-  host.innerHTML = matches.map(function (c) {
-    const p = courseProgress(c);
-    return '<button class="course-row" data-course="' + c.id + '">' +
-      '<span class="course-icon" style="--ic:' + c.color + '"><i data-lucide="' + c.icon + '"></i></span>' +
-      '<span class="course-row__body">' +
-        '<span class="course-row__code">' + esc(c.code) + '</span>' +
-        '<span class="course-row__title">' + esc(c.title) + '</span>' +
-        '<span class="course-row__meta">' + c.topics.length + ' topics · ' + p.done + ' completed</span>' +
-      '</span>' +
-      '<i data-lucide="chevron-right"></i>' +
-    '</button>';
-  }).join('');
-  refreshIcons();
-}
   /* ==========================================================
-     JAVASCRIPT: COURSE DETAIL
+     LEARN
+     ========================================================== */
+  const EMPTY_DEFAULT_HTML = '<i data-lucide="circle-help"></i><p>No matching courses found.</p><span>Try a different course code or topic name.</span>';
+
+  function renderLearn(query) {
+    const q = String(query || '').trim().toLowerCase();
+    const host = $('#learn-courses');
+    const empty = $('#learn-empty');
+    if (!host) return;
+
+    const available = activeCourseList();
+
+    const matches = available.filter(function (c) {
+      if (!q) return true;
+      if (c.code.toLowerCase().indexOf(q) !== -1) return true;
+      if (c.title.toLowerCase().indexOf(q) !== -1) return true;
+      if (c.subtitle.toLowerCase().indexOf(q) !== -1) return true;
+      return c.topics.some(t => t.title.toLowerCase().indexOf(q) !== -1 || t.desc.toLowerCase().indexOf(q) !== -1);
+    });
+
+    if (!matches.length) {
+      host.innerHTML = '';
+      if (empty) {
+        empty.classList.remove('hidden');
+        empty.innerHTML = available.length === 0
+          ? '<i data-lucide="book-open"></i><p>No courses selected</p><span>Go to Settings to add your courses.</span>'
+          : EMPTY_DEFAULT_HTML;
+      }
+      refreshIcons();
+      return;
+    }
+
+    if (empty) {
+      empty.classList.add('hidden');
+      empty.innerHTML = EMPTY_DEFAULT_HTML;
+    }
+
+    host.innerHTML = matches.map(function (c) {
+      const p = courseProgress(c);
+      return '<button class="course-row" data-course="' + esc(c.id) + '">' +
+        '<span class="course-icon" style="--ic:' + c.color + '"><i data-lucide="' + c.icon + '"></i></span>' +
+        '<span class="course-row__body">' +
+          '<span class="course-row__code">' + esc(c.code) + '</span>' +
+          '<span class="course-row__title">' + esc(c.title) + '</span>' +
+          '<span class="course-row__meta">' + c.topics.length + ' topics · ' + p.done + ' completed</span>' +
+        '</span>' +
+        '<i data-lucide="chevron-right"></i>' +
+      '</button>';
+    }).join('');
+    refreshIcons();
+  }
+
+  /* ==========================================================
+     COURSE DETAIL
      ========================================================== */
   function openCourse(courseId) {
     const course = getCourse(courseId);
@@ -1885,7 +1906,7 @@ function saveProgress() {
     const p = courseProgress(course);
     const topicsHtml = course.topics.map(function (t, i) {
       const done = !!progress.completed[t.id];
-      return '<button class="topic-row' + (done ? ' is-done' : '') + '" data-topic="' + t.id + '" data-course="' + course.id + '">' +
+      return '<button class="topic-row' + (done ? ' is-done' : '') + '" data-topic="' + esc(t.id) + '" data-course="' + esc(course.id) + '">' +
         '<span class="topic-row__num">' + (done ? '<i data-lucide="check"></i>' : (i + 1)) + '</span>' +
         '<span class="topic-row__body">' +
           '<span class="topic-row__title">' + esc(t.title) + '</span>' +
@@ -1916,7 +1937,7 @@ function saveProgress() {
   }
 
   /* ==========================================================
-     JAVASCRIPT: LESSON
+     LESSON
      ========================================================== */
   function openLesson(courseId, topicId) {
     const course = getCourse(courseId);
@@ -1939,7 +1960,7 @@ function saveProgress() {
     const sectionsHtml = topic.sections.map(s =>
       '<div class="lesson-card" style="margin-top:10px">' +
         '<p><strong>' + esc(s.h) + '</strong></p>' +
-        '<p>' + richText(s.p) + '</p>' +
+        '<div>' + richText(s.p) + '</div>' +   // richText emits <p>, so wrap in div (no nested <p>)
       '</div>'
     ).join('');
     const conceptsHtml = topic.concepts.map(c =>
@@ -1982,22 +2003,23 @@ function saveProgress() {
         examplesHtml +
       '</div>' +
       '<div class="lesson-actions">' +
-        '<button class="btn btn--primary" data-action="ask-tutor" data-course="' + course.id + '" data-topic="' + topic.id + '">' +
+        '<button class="btn btn--primary" data-action="ask-tutor" data-course="' + esc(course.id) + '" data-topic="' + esc(topic.id) + '">' +
           '<i data-lucide="message-circle"></i> Ask AI Tutor</button>' +
-        '<button class="btn btn--soft" data-action="take-quiz" data-course="' + course.id + '" data-topic="' + topic.id + '">' +
+        '<button class="btn btn--soft" data-action="take-quiz" data-course="' + esc(course.id) + '" data-topic="' + esc(topic.id) + '">' +
           '<i data-lucide="brain"></i> Take Practice Quiz</button>' +
-        (done ? '' : '<button class="link-btn" data-action="complete-lesson" data-course="' + course.id + '" data-topic="' + topic.id + '"><i data-lucide="check"></i>Mark lesson as complete</button>') +
+        (done ? '' : '<button class="link-btn" data-action="complete-lesson" data-course="' + esc(course.id) + '" data-topic="' + esc(topic.id) + '"><i data-lucide="check"></i>Mark lesson as complete</button>') +
       '</div>';
     refreshIcons();
   }
 
   /* ==========================================================
-     JAVASCRIPT: AI CLASSROOM
+     AI CLASSROOM
      ========================================================== */
   function openClassroom(courseId, topicId) {
     const course = getCourse(courseId) || getCourse(DEFAULT_COURSE_ID);
+    if (!course) return;
     const topic = getTopic(course.id, topicId) || course.topics[0];
-    if (!course || !topic) return;
+    if (!topic) return;
 
     state.chatCourseId = course.id;
     state.chatTopicId = topic.id;
@@ -2013,10 +2035,10 @@ function saveProgress() {
     if (ctx) ctx.textContent = course.code + ' • ' + topic.title;
 
     const welcome =
-      "Hello! Welcome to your lesson.\n\n" +
-      "Today we'll explore **" + topic.title + "**.\n\n" +
+      'Hello! Welcome to your lesson.\n\n' +
+      "Today we'll explore **" + topic.title + '**.\n\n' +
       "I'll explain each concept step by step, give you practical examples, and check your understanding as we go.\n\n" +
-      "You can ask me to explain anything differently whenever you need.";
+      'You can ask me to explain anything differently whenever you need.';
 
     state.chat.push({ role: 'ai', text: welcome });
     renderChat();
@@ -2089,8 +2111,7 @@ function saveProgress() {
 
   function buildDefaultReply(text, course, topic) {
     const t = text.toLowerCase();
-    const topicWords = [];
-    topicWords.push(topic.title.toLowerCase());
+    const topicWords = [topic.title.toLowerCase()];
     topic.sections.forEach(s => {
       s.h.split(/\s+/).forEach(w => { if (w.length > 3) topicWords.push(w.toLowerCase()); });
     });
@@ -2104,7 +2125,7 @@ function saveProgress() {
 
     if (isOnTopic) {
       return 'Good question about **' + topic.title + '**.\n\n' +
-        'Here\'s how the lesson frames the key ideas:\n\n' +
+        "Here's how the lesson frames the key ideas:\n\n" +
         topic.concepts.map(c => '- **' + c.t + '** — ' + c.d).join('\n') + '\n\n' +
         'I can also:\n- Explain in simpler words\n- Give a concrete example\n- Summarise the key points\n- Quiz you';
     }
@@ -2149,40 +2170,28 @@ function saveProgress() {
     }
   }
 
-  async function callGroq(userText, course, topic) {
-  try {
-    const history = state.chat
-      .filter(m => m.role === 'user' || m.role === 'ai')
-      .slice(-10)
-      .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+  async function callGroq(course, topic) {
+    try {
+      let history = state.chat
+        .filter(m => (m.role === 'user' || m.role === 'ai') && !m.error)
+        .slice(-10)
+        .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+      // Most chat APIs expect the conversation to start with a user turn.
+      while (history.length && history[0].role !== 'user') history.shift();
 
-    const res = await fetch('https://weathered-cloud-c9b4.mubbyomosanya.workers.dev', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages: history,
-        context: {
-          course: course.code + ' ' + course.title,
-          topic: topic.title,
-          intro: topic.intro,
-          concepts: topic.concepts.map(c => c.t + ': ' + c.d)
-        }
-      })
-    });
-
-    if (!res.ok) {
-      console.warn('[AI] request failed', res.status);
+      const reply = await postAI(history, {
+        course: course.code + ' ' + course.title,
+        topic: topic.title,
+        intro: topic.intro,
+        concepts: topic.concepts.map(c => c.t + ': ' + c.d)
+      });
+      return reply || null;
+    } catch (err) {
+      console.warn('[AI] request error', err);
+      showToast('AI unavailable — using offline tutor.', 'error');
       return null;
     }
-    const data = await res.json();
-    return (data.reply || '').trim() || null;
-  } catch (err) {
-    console.warn('[AI] request error', err);
-    // I added this so you can actually SEE the error on your screen!
-    showToast('Network error. Check connection.', 'error'); 
-    return null;
   }
-}
 
   async function sendUserMessage(text) {
     const clean = String(text || '').trim();
@@ -2197,46 +2206,45 @@ function saveProgress() {
     state.busy = true;
     renderChat();
 
-    // 1) Quiz-answer shortcut
-    const answerLetter = parseAnswerLetter(clean);
-    if (answerLetter && state.pendingQuestion) {
-      const reply = evaluateAnswer(answerLetter, state.pendingQuestion);
-      state.pendingQuestion = null;
+    try {
+      // 1) Quiz-answer shortcut
+      const answerLetter = parseAnswerLetter(clean);
+      if (answerLetter && state.pendingQuestion) {
+        const reply = evaluateAnswer(answerLetter, state.pendingQuestion);
+        state.pendingQuestion = null;
+        await delay(600);
+        state.chat.push({ role: 'ai', text: reply });
+        return;
+      }
+
+      // 2) "Quiz me" always uses the local quiz engine so answer evaluation works
+      const intent = detectIntent(clean);
+      if (intent === 'quiz') {
+        const reply = buildQuizQuestion(topic);
+        await delay(500);
+        state.chat.push({ role: 'ai', text: reply });
+        return;
+      }
+
+      // 3) Try live AI
+      const liveReply = await callGroq(course, topic);
+      if (liveReply) {
+        setAIStatus('live');
+        state.chat.push({ role: 'ai', text: liveReply });
+        return;
+      }
+
+      // 4) Fall back to simulated tutor
+      setAIStatus('simulated');
       await delay(600);
-      state.chat.push({ role: 'ai', text: reply });
+      state.chat.push({ role: 'ai', text: buildReply(intent, clean, course, topic) });
+    } catch (err) {
+      console.error(err);
+      state.chat.push({ role: 'ai', text: 'Something went wrong. Please try again.', error: true });
+    } finally {
       state.busy = false;
       renderChat();
-      return;
     }
-
-    // 2) "Quiz me" always uses the local quiz engine so answer evaluation works
-    const intent = detectIntent(clean);
-    if (intent === 'quiz') {
-      const reply = buildQuizQuestion(topic);
-      await delay(500);
-      state.chat.push({ role: 'ai', text: reply });
-      state.busy = false;
-      renderChat();
-      return;
-    }
-
-    // 3) Try live AI
-    const liveReply = await callGroq(clean, course, topic);
-    if (liveReply) {
-      setAIStatus('live');
-      state.chat.push({ role: 'ai', text: liveReply });
-      state.busy = false;
-      renderChat();
-      return;
-    }
-
-    // 4) Fall back to simulated tutor
-    setAIStatus('simulated');
-    const reply = buildReply(intent, clean, course, topic);
-    await delay(600);
-    state.chat.push({ role: 'ai', text: reply });
-    state.busy = false;
-    renderChat();
   }
 
   function handleComposerSubmit(e) {
@@ -2256,15 +2264,20 @@ function saveProgress() {
   }
 
   /* ==========================================================
-     JAVASCRIPT: PRACTICE + QUIZ
+     PRACTICE + QUIZ
      ========================================================== */
   function renderPracticePicker() {
     const host = $('#practice-list');
     if (!host) return;
-    host.innerHTML = COURSES.map(function (c) {
+    const courses = activeCourseList();
+    if (!courses.length) {
+      host.innerHTML = '<p class="muted small" style="text-align:center; padding:20px;">No courses selected. You can add them in Settings.</p>';
+      return;
+    }
+    host.innerHTML = courses.map(function (c) {
       const rows = c.topics.map(function (t) {
         const done = !!progress.completed[t.id];
-        return '<button class="practice-topic" data-action="start-practice" data-course="' + c.id + '" data-topic="' + t.id + '">' +
+        return '<button class="practice-topic" data-action="start-practice" data-course="' + esc(c.id) + '" data-topic="' + esc(t.id) + '">' +
           '<span>' + esc(t.title) + '</span>' +
           (done ? '<span class="pill pill--success" style="text-transform:none;letter-spacing:0">Done</span>' : '') +
           '<span class="muted small" style="flex:0 0 auto">' + t.quiz.length + ' Qs</span>' +
@@ -2287,62 +2300,67 @@ function saveProgress() {
     if (picker) picker.classList.remove('hidden');
     if (quiz) quiz.classList.add('hidden');
     state.quiz = null;
+    state.quizReq++; // cancels any in-flight quiz generation
   }
 
-    async function startQuiz(courseId, topicId) {
-  const course = getCourse(courseId);
-  const topic = getTopic(courseId, topicId);
-  if (!course || !topic) return;
-
-  const picker = $('#practice-picker');
-  const quizHost = $('#practice-quiz');
-  if (picker) picker.classList.add('hidden');
-  if (quizHost) {
-    quizHost.classList.remove('hidden');
-    quizHost.innerHTML = '<div class="empty-state" style="padding-top:60px;"><i data-lucide="loader" class="spin"></i><p>Generating challenging questions...</p><span>Our AI is crafting a competitive quiz just for you.</span></div>';
-    refreshIcons();
-  }
-  navigate('practice', { push: false, preserveQuiz: true });
-
-  let generatedQuiz = null;
-  try {
-    const promptText = "Generate exactly 3 multiple-choice questions for the topic '" + topic.title + "' from the course '" + course.code + " - " + course.title + "'. The questions should be challenging and competitive. Return ONLY a valid JSON array, format: [{\"q\": \"Question?\", \"o\": [\"A\", \"B\", \"C\", \"D\"], \"a\": 0, \"e\": \"Explanation\"}]";
-
-    const res = await fetch('https://weathered-cloud-c9b4.mubbyomosanya.workers.dev', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: promptText }], context: {} })
+  // Accepts only well-formed questions; coerces "1" -> 1.
+  function sanitizeQuiz(arr) {
+    if (!Array.isArray(arr)) return null;
+    const out = [];
+    arr.forEach(function (x) {
+      if (!x || typeof x.q !== 'string' || !Array.isArray(x.o) || x.o.length !== 4) return;
+      const a = Number(x.a);
+      if (!Number.isInteger(a) || a < 0 || a > 3) return;
+      out.push({ q: x.q, o: x.o.map(String), a: a, e: typeof x.e === 'string' ? x.e : '' });
     });
-    const data = await res.json();
-    
-    let rawText = data.reply || '';
-    rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-    
-    const parsed = JSON.parse(rawText);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      generatedQuiz = parsed;
-    }
-  } catch (err) {
-    console.warn('AI Quiz generation failed, falling back to static quiz.', err);
+    return out.length ? out : null;
   }
 
-  const questions = generatedQuiz || topic.quiz;
+  async function startQuiz(courseId, topicId) {
+    const course = getCourse(courseId);
+    const topic = getTopic(courseId, topicId);
+    if (!course || !topic) return;
 
-  state.quiz = {
-    courseId: courseId,
-    topicId: topicId,
-    questions: questions,
-    index: 0,
-    selected: null,
-    answered: false,
-    correct: 0,
-    results: []
-  };
-
-  renderQuizQuestion();
+    const req = ++state.quizReq;
+    const picker = $('#practice-picker');
+    const quizHost = $('#practice-quiz');
+    if (picker) picker.classList.add('hidden');
+    if (quizHost) {
+      quizHost.classList.remove('hidden');
+      quizHost.innerHTML = '<div class="empty-state" style="padding-top:60px;"><i data-lucide="loader" class="spin"></i><p>Generating challenging questions...</p><span>Our AI is crafting a competitive quiz just for you.</span></div>';
+      refreshIcons();
     }
-     
-  function renderQuizQuestion(){
+    navigate('practice', { push: false, preserveQuiz: true });
+
+    let generated = null;
+    try {
+      const promptText = "Generate exactly 3 multiple-choice questions for the topic '" + topic.title +
+        "' from the course '" + course.code + ' - ' + course.title +
+        "'. The questions should be challenging and competitive. Return ONLY a valid JSON array, format: " +
+        '[{"q": "Question?", "o": ["A", "B", "C", "D"], "a": 0, "e": "Explanation"}]';
+      const rawText = await postAI([{ role: 'user', content: promptText }], {}, 20000);
+      const m = rawText.match(/\[[\s\S]*\]/);
+      generated = sanitizeQuiz(JSON.parse(m ? m[0] : rawText));
+    } catch (err) {
+      console.warn('AI quiz generation failed, falling back to static quiz.', err);
+    }
+
+    if (req !== state.quizReq) return; // user left while we were loading
+
+    state.quiz = {
+      courseId: courseId,
+      topicId: topicId,
+      questions: generated || topic.quiz,
+      index: 0,
+      selected: null,
+      answered: false,
+      correct: 0,
+      results: []
+    };
+    renderQuizQuestion();
+  }
+
+  function renderQuizQuestion() {
     const q = state.quiz;
     if (!q) return;
     const course = getCourse(q.courseId);
@@ -2367,7 +2385,7 @@ function saveProgress() {
 
     const feedbackHtml = q.answered
       ? '<div class="feedback ' + (q.selected === question.a ? 'is-correct' : 'is-wrong') + '">' +
-          '<strong>' + (q.selected === question.a ? 'Correct!' : 'Not quite.') + '</strong>' +
+          '<strong>' + (q.selected === question.a ? 'Correct!' : 'Not quite.') + '</strong> ' +
           esc(question.e) +
         '</div>'
       : '';
@@ -2461,7 +2479,7 @@ function saveProgress() {
         '<div class="result-ring" style="--deg:' + (pct * 3.6) + 'deg">' +
           '<span class="result-ring__value">' + pct + '%</span>' +
         '</div>' +
-        '<h2 class="result-title">' + (pct >= 60 ? 'Quiz complete' : 'Quiz complete') + '</h2>' +
+        '<h2 class="result-title">Quiz complete</h2>' +
         '<p class="result-sub">' + esc(course.code) + ' · ' + esc(topic.title) + '</p>' +
         '<p class="result-sub">' + esc(verdict) + '</p>' +
         '<div class="result-stats">' +
@@ -2471,99 +2489,67 @@ function saveProgress() {
         '</div>' +
       '</div>' +
       '<div class="quiz-actions">' +
-        '<button class="btn btn--primary" data-action="retry-quiz" data-course="' + q.courseId + '" data-topic="' + q.topicId + '">Try Again</button>' +
-        '<button class="btn btn--soft" data-action="return-to-learning" data-course="' + q.courseId + '" data-topic="' + q.topicId + '">Return to Learning</button>' +
+        '<button class="btn btn--primary" data-action="retry-quiz" data-course="' + esc(q.courseId) + '" data-topic="' + esc(q.topicId) + '">Try Again</button>' +
+        '<button class="btn btn--soft" data-action="return-to-learning" data-course="' + esc(q.courseId) + '" data-topic="' + esc(q.topicId) + '">Return to Learning</button>' +
       '</div>';
     refreshIcons();
   }
 
   /* ==========================================================
-     JAVASCRIPT: PROFILE + SETTINGS
+     PROFILE + SETTINGS
      ========================================================== */
-  
-function updateProfileDisplay() {
-  const initial = initialsOf(progress.name);
-  const headerAvatar = $('#header-avatar');
-  if (headerAvatar) headerAvatar.textContent = initial;
-  
-  const greeting = $('#greeting');
-  if (greeting) greeting.textContent = 'Hello, ' + (progress.name || 'Student') + ' 👋';
-  
-  const pAvatar = $('#profile-avatar');
-  if (pAvatar) pAvatar.textContent = initial;
-  
-  const pName = $('#profile-name');
-  if (pName) pName.textContent = progress.name || 'Student';
-  
-  const pEmail = $('#profile-email');
-  if (pEmail) pEmail.textContent = progress.email || 'student@nexalearn.app';
-
-  const pInst = $(function updateProfileDisplay() {
-  const users = getUsers();
-  const user = users[currentUserEmail];
-  const displayName = user && user.name ? user.name : 'Student';
-  const displayEmail = user && user.email ? user.email : 'student@nexalearn.app';
-  const displayInst = user && user.institution ? user.institution : 'FUNAAB';
-
-  const initial = initialsOf(displayName);
-  
-  const headerAvatar = $('#header-avatar');
-  if (headerAvatar) headerAvatar.textContent = initial;
-  
-  const greeting = $('#greeting');
-  if (greeting) greeting.textContent = 'Hello, ' + displayName + ' 👋';
-  
-  const pAvatar = $('#profile-avatar');
-  if (pAvatar) pAvatar.textContent = initial;
-  
-  const pName = $('#profile-name');
-  if (pName) pName.textContent = displayName;
-  
-  const pEmail = $('#profile-email');
-  if (pEmail) pEmail.textContent = displayEmail;
-
-  const pInst = $('#profile-institution');
-  if (pInst) pInst.textContent = displayInst;
+  function updateProfileDisplay() {
+    const u = getUsers()[currentUserEmail] || {};
+    const name = u.name || 'Student';
+    const set = function (sel, v) { const el = $(sel); if (el) el.textContent = v; };
+    set('#header-avatar', initialsOf(name));
+    set('#profile-avatar', initialsOf(name));
+    set('#greeting', 'Hello, ' + name + ' 👋');
+    set('#profile-name', name);
+    set('#profile-email', u.email || currentUserEmail || 'student@nexalearn.app');
+    set('#profile-institution', u.institution || 'FUNAAB');
   }
 
   function renderProfile() {
-  const c = $('#stat-courses'); 
-  if (c) c.textContent = Object.keys(progress.startedCourses).length;
-  const l = $('#stat-lessons'); 
-  if (l) l.textContent = Object.keys(progress.completed).length;
-  const q = $('#stat-quizzes'); 
-  if (q) q.textContent = progress.quizzes.length;
+    const c = $('#stat-courses');
+    if (c) c.textContent = Object.keys(progress.startedCourses).length;
+    const l = $('#stat-lessons');
+    if (l) l.textContent = Object.keys(progress.completed).length;
+    const q = $('#stat-quizzes');
+    if (q) q.textContent = progress.quizzes.length;
 
-  const themeSwitch = $('#switch-theme');
-  if (themeSwitch) {
-    themeSwitch.classList.toggle('is-on', progress.theme === 'dark');
-    themeSwitch.setAttribute('aria-checked', String(progress.theme === 'dark'));
+    const themeSwitch = $('#switch-theme');
+    if (themeSwitch) {
+      themeSwitch.classList.toggle('is-on', progress.theme === 'dark');
+      themeSwitch.setAttribute('aria-checked', String(progress.theme === 'dark'));
+    }
+
+    const notifSwitch = $('#switch-notifications');
+    if (notifSwitch) {
+      notifSwitch.classList.remove('is-on');
+      notifSwitch.setAttribute('aria-checked', 'false');
+    }
+
+    updateProfileDisplay();
+    refreshIcons();
   }
-  
-  const notifSwitch = $('#switch-notifications');
-  if (notifSwitch) {
-    notifSwitch.classList.remove('is-on');
-    notifSwitch.setAttribute('aria-checked', 'false');
-  }
-  
-  updateProfileDisplay();
-  refreshIcons();
-  }
+
   function renderSettings() {
     updateSettingsAIStatus(state.aiMode);
     refreshIcons();
   }
 
   function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    progress.theme = theme;
+    const t = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    progress.theme = t;
     saveProgress();
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#090812' : '#F5F3FD');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#090812' : '#F5F3FD');
   }
 
   /* ==========================================================
-     JAVASCRIPT: DATA EXPORT / IMPORT / RESET
+     DATA EXPORT / IMPORT / RESET / LOGOUT
      ========================================================== */
   function exportData() {
     try {
@@ -2588,37 +2574,52 @@ function updateProfileDisplay() {
     reader.onload = function () {
       try {
         const parsed = JSON.parse(reader.result);
-        if (!parsed || typeof parsed !== 'object') throw new Error('invalid');
-        progress = Object.assign({}, defaultProgress, parsed, {
-          completed: parsed.completed || {},
-          startedCourses: parsed.startedCourses || {},
-          quizzes: Array.isArray(parsed.quizzes) ? parsed.quizzes : []
-        });
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid');
+        progress = normalizeProgress(parsed);
         saveProgress();
-        applyTheme(progress.theme || 'dark');
-        renderHome();
-        renderProfile();
+        applyTheme(progress.theme);
+        if (!progress.activeCourses.length) {
+          progress.onboarded = false;
+          saveProgress();
+          showScreen('onboarding');
+        } else {
+          progress.onboarded = true;
+          saveProgress();
+          renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
+        }
         showToast('Backup imported', 'success');
       } catch (err) {
         showToast('Invalid backup file', 'error');
       }
     };
+    reader.onerror = function () { showToast('Could not read file', 'error'); };
     reader.readAsText(file);
   }
 
   function resetData() {
-    if (!window.confirm('Reset all progress? This will delete your completed lessons, quiz history and profile.')) return;
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-    progress = Object.assign({}, defaultProgress);
+    if (!window.confirm('Reset all progress? This will delete your completed lessons and quiz history.')) return;
+    const keep = progress.activeCourses.slice();
+    const theme = progress.theme;
+    progress = Object.assign(defaultProgress(), { activeCourses: keep, onboarded: keep.length > 0, theme: theme });
     saveProgress();
-    applyTheme('dark');
-    renderHome();
-    renderProfile();
+    renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
     showToast('Progress reset', 'success');
   }
 
+  function logout() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    currentUserEmail = null;
+    progress = defaultProgress();
+    state.stack = [];
+    state.chat = [];
+    state.quiz = null;
+    state.quizReq++;
+    closeAllModals();
+    showScreen('auth');
+  }
+
   /* ==========================================================
-     JAVASCRIPT: MODALS
+     MODALS
      ========================================================== */
   function openModal(id) {
     const modal = document.getElementById(id);
@@ -2628,22 +2629,23 @@ function updateProfileDisplay() {
     refreshIcons();
   }
 
-function openManageCoursesModal() {
-  const list = $('#manage-courses-list');
-  if (list) {
-    list.innerHTML = COURSES.map(c => {
-      const isChecked = progress.activeCourses && progress.activeCourses.includes(c.id);
-      return '<label style="display:flex; align-items:center; gap:12px; padding:12px; background:var(--card); border:1px solid var(--border); border-radius:12px; cursor:pointer;">' +
-        '<input type="checkbox" name="manage_course" value="' + c.id + '"' + (isChecked ? ' checked' : '') + ' style="width:18px; height:18px; accent-color:var(--primary);" />' +
-        '<div style="flex:1;">' +
-          '<strong style="display:block; font-size:13.5px;">' + esc(c.code) + '</strong>' +
-          '<span class="muted small">' + esc(c.title) + '</span>' +
-        '</div>' +
-      '</label>';
-    }).join('');
+  function openManageCoursesModal() {
+    const list = $('#manage-courses-list');
+    if (list) {
+      list.innerHTML = COURSES.map(c => {
+        const isChecked = progress.activeCourses.includes(c.id);
+        return '<label style="display:flex; align-items:center; gap:12px; padding:12px; background:var(--card); border:1px solid var(--border); border-radius:12px; cursor:pointer;">' +
+          '<input type="checkbox" name="manage_course" value="' + esc(c.id) + '"' + (isChecked ? ' checked' : '') + ' style="width:18px; height:18px; accent-color:var(--primary);" />' +
+          '<div style="flex:1;">' +
+            '<strong style="display:block; font-size:13.5px;">' + esc(c.code) + '</strong>' +
+            '<span class="muted small">' + esc(c.title) + '</span>' +
+          '</div>' +
+        '</label>';
+      }).join('');
+    }
+    openModal('modal-manage-courses');
   }
-  openModal('modal-manage-courses');
-}
+
   function closeAllModals() {
     $$('.modal').forEach(m => {
       m.classList.remove('is-open');
@@ -2652,19 +2654,15 @@ function openManageCoursesModal() {
   }
 
   /* ==========================================================
-     JAVASCRIPT: ACTION HANDLER
+     ACTION HANDLER
      ========================================================== */
   async function handleAction(action, el) {
     switch (action) {
       case 'get-started':
-  state.stack = [];
-  navigate('auth', { push: false });
-  break;
-
-case 'explore':
-  state.stack = [];
-  navigate('auth', { push: false });
-  break;
+      case 'explore':
+        state.stack = [];
+        navigate('auth', { push: false });
+        break;
 
       case 'back':
         goBack();
@@ -2686,6 +2684,8 @@ case 'explore':
         break;
 
       case 'take-quiz':
+      case 'start-practice':
+      case 'retry-quiz':
         startQuiz(el.dataset.course, el.dataset.topic);
         break;
 
@@ -2700,37 +2700,13 @@ case 'explore':
         break;
       }
 
-      case 'explain-simpler':
-        sendUserMessage('Explain this topic simply.');
-        break;
+      case 'explain-simpler': sendUserMessage('Explain this topic simply.'); break;
+      case 'give-example': sendUserMessage('Give me an example.'); break;
+      case 'quiz-me': sendUserMessage('Quiz me.'); break;
 
-      case 'give-example':
-        sendUserMessage('Give me an example.');
-        break;
-
-      case 'quiz-me':
-        sendUserMessage('Quiz me.');
-        break;
-
-      case 'start-practice':
-        startQuiz(el.dataset.course, el.dataset.topic);
-        break;
-
-      case 'pick-option':
-        pickOption(Number(el.dataset.index));
-        break;
-
-      case 'submit-answer':
-        submitAnswer();
-        break;
-
-      case 'next-question':
-        nextQuestion();
-        break;
-
-      case 'retry-quiz':
-        startQuiz(el.dataset.course, el.dataset.topic);
-        break;
+      case 'pick-option': pickOption(Number(el.dataset.index)); break;
+      case 'submit-answer': submitAnswer(); break;
+      case 'next-question': nextQuestion(); break;
 
       case 'return-to-learning':
         openLesson(el.dataset.course, el.dataset.topic);
@@ -2753,83 +2729,59 @@ case 'explore':
         showToast('Notifications are not available yet — coming soon.');
         break;
 
-      case 'open-settings':
-        navigate('settings');
-        break;
-
-      case 'open-about':
-        openModal('modal');
-        break;
-
-case 'manage-courses':
-  openManageCoursesModal();
-  break;
+      case 'open-settings': navigate('settings'); break;
+      case 'open-about': openModal('modal'); break;
+      case 'manage-courses': openManageCoursesModal(); break;
+      case 'logout': logout(); break;
 
       case 'edit-profile': {
+        const u = getUsers()[currentUserEmail] || {};
         const nameInput = $('#edit-name');
         const emailInput = $('#edit-email');
-        if (nameInput) nameInput.value = progress.name || '';
-        if (emailInput) emailInput.value = progress.email || '';
+        if (nameInput) nameInput.value = u.name || '';
+        if (emailInput) {
+          emailInput.value = u.email || currentUserEmail || '';
+          emailInput.readOnly = true; // email is the storage key; editing it would orphan progress
+        }
         openModal('modal-edit-profile');
         break;
       }
 
-      case 'close-modal':
-        closeAllModals();
-        break;
+      case 'close-modal': closeAllModals(); break;
 
       case 'test-ai': {
-  const original = el.textContent;
-  el.textContent = 'Testing…';
-  el.disabled = true;
-  try {
-    const res = await fetch('https://weathered-cloud-c9b4.mubbyomosanya.workers.dev', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages: [{ role: 'user', content: 'Say "ok" and nothing else.' }],
-        context: {}
-      })
-    });
-    if (res.ok) {
-      setAIStatus('live');
-      showToast('AI is online', 'success');
-    } else {
-      setAIStatus('simulated');
-      showToast('AI is offline — using simulated tutor', 'error');
-    }
-  } catch (err) {
-    console.error(err);
-    setAIStatus('simulated');
-    showToast('Network error. Check connection.', 'error');
-  } finally {
-    el.textContent = original;
-    el.disabled = false;
-  }
-  break;
-}
-
-case 'save-managed-courses': {
-  const checked = document.querySelectorAll('input[name="manage_course"]:checked');
-  const selected = Array.from(checked).map(cb => cb.value);
-  
-  if (selected.length === 0) {
-    showToast('Please select at least one course', 'error');
-    break;
-  }
-
-  progress.activeCourses = selected;
-  saveProgress();
-  renderHome(); // Update home screen
-  renderLearn(''); // Update learn screen
-  closeAllModals();
-  showToast('Courses updated', 'success');
-  break;
-}
-
-      case 'export-data':
-        exportData();
+        const original = el.textContent;
+        el.textContent = 'Testing…';
+        el.disabled = true;
+        try {
+          await postAI([{ role: 'user', content: 'Say "ok" and nothing else.' }], {}, 10000);
+          setAIStatus('live');
+          showToast('AI is online', 'success');
+        } catch (err) {
+          console.warn(err);
+          setAIStatus('error');
+          showToast('AI is offline — using simulated tutor', 'error');
+        } finally {
+          el.textContent = original;
+          el.disabled = false;
+        }
         break;
+      }
+
+      case 'save-managed-courses': {
+        const selected = $$('input[name="manage_course"]:checked').map(cb => cb.value);
+        if (selected.length === 0) { showToast('Please select at least one course', 'error'); break; }
+        progress.activeCourses = selected;
+        saveProgress();
+        renderHome();
+        renderLearn('');
+        renderPracticePicker();
+        closeAllModals();
+        showToast('Courses updated', 'success');
+        break;
+      }
+
+      case 'export-data': exportData(); break;
 
       case 'import-data': {
         const fileInput = $('#import-file');
@@ -2837,9 +2789,7 @@ case 'save-managed-courses': {
         break;
       }
 
-      case 'reset-data':
-        resetData();
-        break;
+      case 'reset-data': resetData(); break;
 
       case 'install-app':
         // Handled by the PWA bootstrap script
@@ -2851,215 +2801,201 @@ case 'save-managed-courses': {
   }
 
   /* ==========================================================
-     JAVASCRIPT: EVENT WIRING
+     AUTH
      ========================================================== */
-function bindEvents() {
-  document.addEventListener('click', function (e) {
-    const target = e.target;
-    const navEl = target.closest('[data-nav]');
-    if (navEl) { handleNav(navEl.dataset.nav); return; }
+  function setupAuthLogic() {
+    const tabLogin = $('#tab-login');
+    const tabSignup = $('#tab-signup');
+    const formLogin = $('#login-form');
+    const formSignup = $('#signup-form');
 
-    const courseEl = target.closest('[data-course]:not([data-action])');
-    if (courseEl && courseEl.dataset.course && !courseEl.dataset.topic) {
-      openCourse(courseEl.dataset.course); return;
+    if (tabLogin && tabSignup && formLogin && formSignup) {
+      tabLogin.addEventListener('click', () => {
+        formLogin.classList.remove('hidden'); formSignup.classList.add('hidden');
+        tabLogin.style.color = 'var(--text)'; tabLogin.style.borderBottom = '2px solid var(--primary)';
+        tabSignup.style.color = 'var(--muted)'; tabSignup.style.borderBottom = '2px solid transparent';
+      });
+      tabSignup.addEventListener('click', () => {
+        formSignup.classList.remove('hidden'); formLogin.classList.add('hidden');
+        tabSignup.style.color = 'var(--text)'; tabSignup.style.borderBottom = '2px solid var(--primary)';
+        tabLogin.style.color = 'var(--muted)'; tabLogin.style.borderBottom = '2px solid transparent';
+      });
     }
 
-    const topicEl = target.closest('[data-topic]:not([data-action])');
-    if (topicEl) { openLesson(topicEl.dataset.course, topicEl.dataset.topic); return; }
-
-    const promptEl = target.closest('[data-prompt]');
-    if (promptEl) { sendUserMessage(promptEl.dataset.prompt); return; }
-
-    const actionEl = target.closest('[data-action]');
-    if (actionEl) { handleAction(actionEl.dataset.action, actionEl); return; }
-  });
-
-  const search = $('#course-search');
-  if (search) { search.addEventListener('input', function () { renderLearn(search.value); }); }
-
-  const composer = $('#composer');
-  if (composer) composer.addEventListener('submit', handleComposerSubmit);
-
-  const input = $('#chat-input');
-  if (input) {
-    input.addEventListener('input', function () { autoGrow(input); });
-    input.addEventListener('focus', function () { document.body.classList.add('chat-focus'); scrollChatToBottom(); });
-    input.addEventListener('blur', function () { document.body.classList.remove('chat-focus'); });
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleComposerSubmit(e); }
-    });
-  }
-
-  const onboardForm = $('#onboarding-form');
-  if (onboardForm) {
-    const courseList = $('#onboard-course-list');
-    if (courseList) {
-      courseList.innerHTML = COURSES.map(c =>
-        '<label style="display:flex; align-items:center; gap:10px; padding:10px; background:var(--bg2); border:1px solid var(--border); border-radius:10px; cursor:pointer;">' +
-          '<input type="checkbox" name="selected_courses" value="' + c.id + '" checked style="width:18px; height:18px; accent-color:var(--primary);" />' +
-          '<div><strong style="display:block; font-size:13px;">' + c.code + '</strong><span class="muted small">' + c.title + '</span></div>' +
-        '</label>'
-      ).join('');
+    if (formLogin) {
+      formLogin.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = $('#login-email').value.trim().toLowerCase();
+        const pass = $('#login-password').value;
+        const users = getUsers();
+        if (!users[email] || users[email].password !== pass) {
+          showToast('Invalid email or password', 'error'); return;
+        }
+        currentUserEmail = email;
+        safeSet(SESSION_KEY, email);
+        progress = loadProgress();
+        enterApp();
+        showToast('Welcome back, ' + users[email].name, 'success');
+      });
     }
 
-    onboardForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const checkedBoxes = document.querySelectorAll('input[name="selected_courses"]:checked');
-      const selectedCourses = Array.from(checkedBoxes).map(cb => cb.value);
-      if (selectedCourses.length === 0) { showToast('Please select at least one course', 'error'); return; }
-      progress.activeCourses = selectedCourses;
-      progress.onboarded = true;
-      saveProgress();
-      renderHome();
-      renderLearn('');
-      showScreen('home');
-      showToast('Courses saved! Welcome to NexaLearn.', 'success');
-    });
+    if (formSignup) {
+      formSignup.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('#signup-name').value.trim();
+        const email = $('#signup-email').value.trim().toLowerCase();
+        const pass = $('#signup-password').value;
+        const instEl = $('#signup-institution');
+        const inst = instEl ? instEl.value : '';
+        if (!name || !email || !pass) { showToast('Please fill in all fields', 'error'); return; }
+        if (pass.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+
+        const users = getUsers();
+        if (users[email]) { showToast('Email already registered. Please log in.', 'error'); return; }
+
+        users[email] = { name, email, password: pass, institution: inst };
+        if (!saveUsers(users)) return;
+
+        currentUserEmail = email;
+        safeSet(SESSION_KEY, email);
+        progress = defaultProgress();
+        saveProgress();
+        enterApp(); // -> onboarding (onboarded is false)
+        showToast('Account created! Please select your courses.', 'success');
+      });
+    }
   }
-
-  const editForm = $('#edit-profile-form');
-  if (editForm) {
-    editForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const name = ($('#edit-name') && $('#edit-name').value.trim()) || 'Student';
-      const email = ($('#edit-email') && $('#edit-email').value.trim()) || 'student@nexalearn.app';
-      
-      const users = getUsers();
-      if (users[currentUserEmail]) {
-        users[currentUserEmail].name = name;
-        users[currentUserEmail].email = email;
-        saveUsers(users);
-      }
-      updateProfileDisplay();
-      closeAllModals();
-      showToast('Profile updated', 'success');
-    });
-  }
-
-  const importFile = $('#import-file');
-  if (importFile) {
-    importFile.addEventListener('change', function (e) {
-      const file = e.target.files && e.target.files[0];
-      if (file) importData(file);
-      importFile.value = '';
-    });
-  }
-
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeAllModals();
-  });
-
-  window.addEventListener('resize', syncViewport);
-  window.addEventListener('orientationchange', syncViewport);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', function () {
-      syncViewport();
-      if (state.currentScreen === 'classroom') requestAnimationFrame(scrollChatToBottom);
-    });
-  }
-         }
-
-
 
   /* ==========================================================
-     JAVASCRIPT: INITIALIZATION
+     EVENT WIRING
      ========================================================== */
-    function init() {
+  function bindEvents() {
+    document.addEventListener('click', function (e) {
+      const target = e.target;
+
+      const navEl = target.closest('[data-nav]');
+      if (navEl) { handleNav(navEl.dataset.nav); return; }
+
+      const courseEl = target.closest('[data-course]:not([data-action])');
+      if (courseEl && courseEl.dataset.course && !courseEl.dataset.topic) {
+        openCourse(courseEl.dataset.course); return;
+      }
+
+      const topicEl = target.closest('[data-topic]:not([data-action])');
+      if (topicEl) { openLesson(topicEl.dataset.course, topicEl.dataset.topic); return; }
+
+      const promptEl = target.closest('[data-prompt]');
+      if (promptEl) { sendUserMessage(promptEl.dataset.prompt); return; }
+
+      const actionEl = target.closest('[data-action]');
+      if (actionEl) { handleAction(actionEl.dataset.action, actionEl); return; }
+    });
+
+    const search = $('#course-search');
+    if (search) search.addEventListener('input', function () { renderLearn(search.value); });
+
+    const composer = $('#composer');
+    if (composer) composer.addEventListener('submit', handleComposerSubmit);
+
+    const input = $('#chat-input');
+    if (input) {
+      input.addEventListener('input', function () { autoGrow(input); });
+      input.addEventListener('focus', function () { document.body.classList.add('chat-focus'); scrollChatToBottom(); });
+      input.addEventListener('blur', function () { document.body.classList.remove('chat-focus'); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleComposerSubmit(e); }
+      });
+    }
+
+    const onboardForm = $('#onboarding-form');
+    if (onboardForm) {
+      const courseList = $('#onboard-course-list');
+      if (courseList) {
+        courseList.innerHTML = COURSES.map(c =>
+          '<label style="display:flex; align-items:center; gap:10px; padding:10px; background:var(--bg2); border:1px solid var(--border); border-radius:10px; cursor:pointer;">' +
+            '<input type="checkbox" name="selected_courses" value="' + esc(c.id) + '" checked style="width:18px; height:18px; accent-color:var(--primary);" />' +
+            '<div><strong style="display:block; font-size:13px;">' + esc(c.code) + '</strong><span class="muted small">' + esc(c.title) + '</span></div>' +
+          '</label>'
+        ).join('');
+      }
+
+      onboardForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const selected = $$('input[name="selected_courses"]:checked').map(cb => cb.value);
+        if (selected.length === 0) { showToast('Please select at least one course', 'error'); return; }
+        progress.activeCourses = selected;
+        progress.onboarded = true;
+        saveProgress();
+        state.stack = [];
+        renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
+        showScreen('home');
+        showToast('Courses saved! Welcome to NexaLearn.', 'success');
+      });
+    }
+
+    const editForm = $('#edit-profile-form');
+    if (editForm) {
+      editForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = ($('#edit-name') && $('#edit-name').value.trim()) || 'Student';
+        const users = getUsers();
+        if (users[currentUserEmail]) {
+          users[currentUserEmail].name = name;
+          saveUsers(users);
+        }
+        updateProfileDisplay();
+        closeAllModals();
+        showToast('Profile updated', 'success');
+      });
+    }
+
+    const importFile = $('#import-file');
+    if (importFile) {
+      importFile.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (file) importData(file);
+        importFile.value = '';
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeAllModals();
+    });
+
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function () {
+        syncViewport();
+        if (state.currentScreen === 'classroom') requestAnimationFrame(scrollChatToBottom);
+      });
+    }
+  }
+
+  /* ==========================================================
+     INITIALIZATION
+     ========================================================== */
+  function init() {
+    if (init.done) return;
+    init.done = true;
+
     bindEvents();
     setupAuthLogic();
     syncViewport();
     refreshIcons();
-if (currentUserEmail) {
-  progress = loadProgress();
-  applyTheme(progress.theme || 'dark');
-  renderHome();
-  renderLearn('');
-  renderPracticePicker();
-  renderProfile();
-  
-  // Check if they finished onboarding
-  if (progress.onboarded === false) {
-    showScreen('onboarding');
-  } else {
-    showScreen('home');
-  }
-} else {
-  showScreen('auth');
-}
 
-  function setupAuthLogic() {
-  const tabLogin = $('#tab-login');
-  const tabSignup = $('#tab-signup');
-  const formLogin = $('#login-form');
-  const formSignup = $('#signup-form');
-
-  if (tabLogin && tabSignup) {
-    tabLogin.addEventListener('click', () => {
-      formLogin.classList.remove('hidden'); formSignup.classList.add('hidden');
-      tabLogin.style.color = 'var(--text)'; tabLogin.style.borderBottom = '2px solid var(--primary)';
-      tabSignup.style.color = 'var(--muted)'; tabSignup.style.borderBottom = '2px solid transparent';
-    });
-    tabSignup.addEventListener('click', () => {
-      formSignup.classList.remove('hidden'); formLogin.classList.add('hidden');
-      tabSignup.style.color = 'var(--text)'; tabSignup.style.borderBottom = '2px solid var(--primary)';
-      tabLogin.style.color = 'var(--muted)'; tabLogin.style.borderBottom = '2px solid transparent';
-    });
-  }
-
-  if (formLogin) {
-    formLogin.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const email = $('#login-email').value.trim().toLowerCase();
-      const pass = $('#login-password').value;
-      const users = getUsers();
-      if (!users[email] || users[email].password !== pass) {
-        showToast('Invalid email or password', 'error'); return;
-      }
-      currentUserEmail = email;
-      localStorage.setItem(SESSION_KEY, email);
+    if (currentUserEmail && getUsers()[currentUserEmail]) {
       progress = loadProgress();
-      applyTheme(progress.theme || 'dark');
-      renderHome(); renderProfile();
-      showScreen('home');
-      showToast('Welcome back, ' + users[email].name, 'success');
-    });
+      enterApp();
+    } else {
+      currentUserEmail = null;
+      showScreen('auth');
+    }
   }
 
-  if (formSignup) {
-    formSignup.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = $('#signup-name').value.trim();
-      const email = $('#signup-email').value.trim().toLowerCase();
-      const pass = $('#signup-password').value;
-      const inst = $('#signup-institution').value;
-      const users = getUsers();
-      if (users[email]) { showToast('Email already registered. Please log in.', 'error'); return; }
-      
-      users[email] = { name, email, password: pass, institution: inst };
-      saveUsers(users);
-      
-      currentUserEmail = email;
-      localStorage.setItem(SESSION_KEY, email);
-      
-      progress = {
-        completed: {}, startedCourses: {}, quizzes: [], lastTopicId: null, theme: 'dark',
-        activeCourses: [],
-        onboarded: false
-      };
-      
-      saveProgress();
-      showScreen('onboarding');
-      showToast('Account created! Please select your courses.', 'success');
-    });
-  }
-  }
-
-  // Initialize App
-  document.addEventListener('DOMContentLoaded', init);
-  if (document.readyState === 'interactive' || document.readyState === 'complete') {
-    init();
-  }
-})(); // <--- MAKE SURE THIS IS THE VERY LAST LINE OF YOUR SCRIPT  
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 </script>
 
 <!-- ============================================================
