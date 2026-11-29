@@ -1057,7 +1057,9 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     
     <!-- New Streak Widget -->
     <div id="streak-widget" style="margin-top:16px;"></div>
-
+<button class="btn btn--soft" data-action="open-leaderboard" style="margin-top:16px; background:linear-gradient(135deg, rgba(124,77,255,0.15), rgba(255,159,67,0.15)); border-color:var(--primary);">
+  <i data-lucide="trophy" style="color:var(--warning);"></i> View Global Leaderboard
+</button>
     <p class="muted greeting-sub" style="margin-top:16px;">What would you like to learn today?</p>
 
     <div id="continue-card"></div>
@@ -1180,6 +1182,28 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
       <button class="send-btn" type="submit" aria-label="Send message"><i data-lucide="send"></i></button>
     </form>
   </section>
+
+     <!-- ============================================================
+     HTML: LEADERBOARD
+     ============================================================ -->
+<section class="screen" id="screen-leaderboard">
+  <header class="app-header">
+    <button class="icon-btn" data-action="back" aria-label="Go back"><i data-lucide="arrow-left"></i></button>
+    <span class="header-title">Leaderboard</span>
+    <span class="header-spacer"></span>
+  </header>
+  <div class="page">
+    <div style="text-align:center; margin-bottom: 24px;">
+      <div style="font-size: 48px; margin-bottom: 8px;">🏆</div>
+      <h1 class="screen-heading" style="margin-bottom: 4px;">Top Students</h1>
+      <p class="muted">Compete with <span id="total-users-count" style="color:var(--primary-2); font-weight:700;">...</span> other students!</p>
+    </div>
+
+    <div id="leaderboard-list" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="empty-state"><i data-lucide="loader" class="spin"></i><p>Loading rankings...</p></div>
+    </div>
+  </div>
+</section>
 
   <!-- ============================================================
        HTML: PRACTICE SCREEN
@@ -1939,7 +1963,62 @@ function enterApp() {
     }
     if (hint) hint.textContent = mode === 'live' ? 'Live · Groq' : 'Simulated mode';
   }
+async function syncLeaderboard() {
+  if (!currentUserEmail) return;
+  const u = getUsers()[currentUserEmail] || {};
+  try {
+    await fetch(AI_URL.replace('/api/chat', '/api/leaderboard'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        name: u.name || 'Student', 
+        email: currentUserEmail, 
+        xp: progress.xp || 0,
+        institution: u.institution || 'FUNAAB'
+      })
+    });
+  } catch (e) { console.warn('Leaderboard sync failed', e); }
+}
 
+async function renderLeaderboard() {
+  const list = $('#leaderboard-list');
+  const countEl = $('#total-users-count');
+  if (!list) return;
+
+  list.innerHTML = '<div class="empty-state"><i data-lucide="loader" class="spin"></i><p>Loading rankings...</p></div>';
+  refreshIcons();
+
+  try {
+    const res = await fetch(AI_URL.replace('/api/chat', '/api/leaderboard'));
+    const data = await res.json();
+    
+    if (countEl) countEl.textContent = data.totalUsers || 0;
+
+    if (!data.leaderboard || data.leaderboard.length === 0) {
+      list.innerHTML = '<div class="empty-state"><i data-lucide="users"></i><p>No students yet</p><span>Be the first to earn XP!</span></div>';
+      return;
+    }
+
+    list.innerHTML = data.leaderboard.map((user, index) => {
+      const isMe = user.email === currentUserEmail;
+      const rank = index + 1;
+      let medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '#' + rank;
+      
+      return '<div style="display:flex; align-items:center; gap:12px; padding:14px; background:' + (isMe ? 'rgba(124,77,255,0.15)' : 'var(--card)') + '; border:1px solid ' + (isMe ? 'var(--primary)' : 'var(--border)') + '; border-radius:14px;">' +
+        '<div style="font-size:18px; font-weight:800; width:30px; text-align:center;">' + medal + '</div>' +
+        '<div style="flex:1;">' +
+          '<div style="font-weight:700; font-size:14px; color:var(--text);">' + esc(user.name) + (isMe ? ' (You)' : '') + '</div>' +
+          '<div class="muted small">' + esc(user.institution) + '</div>' +
+        '</div>' +
+        '<div style="font-weight:800; color:var(--warning);">⚡ ' + user.xp + '</div>' +
+      '</div>';
+    }).join('');
+    
+  } catch (e) {
+    list.innerHTML = '<div class="empty-state"><i data-lucide="wifi-off"></i><p>Could not load leaderboard</p><span>Check your internet connection.</span></div>';
+  }
+  refreshIcons();
+     }
   /* ==========================================================
      HOME
      ========================================================== */
