@@ -3123,7 +3123,10 @@ case 'speak-msg': {
       case 'toggle-notifications':
         showToast('Notifications are not available yet — coming soon.');
         break;
-
+case 'open-leaderboard':
+  navigate('leaderboard');
+  renderLeaderboard();
+  break;
       case 'open-settings': navigate('settings'); break;
       case 'open-about': openModal('modal'); break;
       case 'manage-courses': openManageCoursesModal(); break;
