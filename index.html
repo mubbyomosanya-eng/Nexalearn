@@ -1533,6 +1533,11 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
      JAVASCRIPT: Main Application
      ============================================================ -->
 <script>
+/* ============================================================
+   NexaLearn — main application script
+   Paste this inside your main <script>…</script> block (replace the old one)
+   and delete BOTH old PWA <script> blocks: the PWA bootstrap is at the bottom.
+   ============================================================ */
 (function () {
   'use strict';
 
@@ -1548,7 +1553,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  /** Safely converts a restricted markdown-like string to HTML (escapes first). */
+  /** Restricted markdown -> HTML (escapes first). */
   function richText(src) {
     const inline = s => esc(s)
       .replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
@@ -1595,6 +1600,18 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     return html;
   }
 
+  /** Pull a JSON array/object out of an LLM reply. Tolerates fences, chatter and raw newlines in strings. */
+  function parseLoose(raw, kind) {
+    const open = kind === 'array' ? '[' : '{';
+    const close = kind === 'array' ? ']' : '}';
+    const s = String(raw || '');
+    const a = s.indexOf(open), b = s.lastIndexOf(close);
+    if (a === -1 || b <= a) throw new Error('no JSON found');
+    const chunk = s.slice(a, b + 1);
+    try { return JSON.parse(chunk); }
+    catch (e) { return JSON.parse(chunk.replace(/[\u0000-\u001F]+/g, ' ')); }
+  }
+
   function refreshIcons() {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
       try { window.lucide.createIcons(); } catch (e) {}
@@ -1621,6 +1638,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
   }
 
   function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+  function todayStr() { return new Date().toISOString().split('T')[0]; }
 
   /* ==========================================================
      COURSE DATA
@@ -1668,6 +1686,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     { id: 'zoo111', code: 'ZOO 111', title: 'The Mammalian Body', topics: ['Anatomy and Physiology of the Mammal', 'Adaptation to the Environment', 'External Features', 'Skeletal System', 'Muscular System', 'Digestion and Absorption', 'Nutrition', 'Gas Exchange and Transport', 'Blood and Circulatory System', 'Kidney and Homeostasis', 'Nervous and Chemical Coordination', 'Reproduction in Humans'] }
   ];
 
+  // Placeholder content shown instantly; replaced by a detailed AI lesson (cached) on first open.
   const COURSES = RAW_SYLLABUS.map((course, i) => ({
     id: course.id,
     code: course.code,
@@ -1678,8 +1697,9 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     topics: course.topics.map((topicTitle, j) => ({
       id: course.id + '-t' + (j + 1),
       title: topicTitle,
-      desc: 'Click to explore ' + topicTitle,
+      desc: 'Tap to open the lesson on ' + topicTitle,
       mins: 5,
+      detailed: false,
       intro: 'Welcome to ' + topicTitle + '. This topic is part of your ' + course.code + ' syllabus.',
       objectives: [
         'Understand the core concepts of ' + topicTitle,
@@ -1699,6 +1719,7 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
         'An example of ' + topicTitle + ' in academic study.',
         'How ' + topicTitle + ' is typically tested in exams.'
       ],
+      // Only used by the in-chat "Quiz me" shortcut; the Practice tab generates real quizzes.
       quiz: [
         { q: 'What is the main focus of ' + topicTitle + '?', o: ['To memorize facts', 'To understand the underlying concepts', 'To skip class', 'To fail the exam'], a: 1, e: 'Understanding the core concepts is always the main goal.' }
       ]
@@ -1709,9 +1730,10 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
   const DEFAULT_TOPIC_ID = COURSES[0].topics[0].id;
 
   /* ==========================================================
-     AI ENDPOINT
+     AI + LEADERBOARD ENDPOINTS
      ========================================================== */
   const AI_URL = 'https://weathered-cloud-c9b4.mubbyomosanya.workers.dev';
+  const LB_URL = AI_URL.replace(/\/+$/, '') + '/api/leaderboard';
   const AI_TIMEOUT_MS = 15000;
 
   async function postAI(messages, context, timeoutMs) {
@@ -1749,21 +1771,22 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
   }
   function saveUsers(users) { return safeSet(AUTH_KEY, JSON.stringify(users)); }
 
-  // Factory, so no object is ever shared between resets.
   function defaultProgress() {
-  return { 
-    completed: {}, 
-    startedCourses: {}, 
-    quizzes: [], 
-    lastTopicId: null, 
-    theme: 'dark', 
-    activeCourses: [], 
-    onboarded: false,
-    streak: 0,
-    xp: 0,
-    lastActiveDate: null
-  };
-                                                                      }
+    return {
+      completed: {},
+      startedCourses: {},
+      quizzes: [],
+      lastTopicId: null,
+      theme: 'dark',
+      activeCourses: [],
+      onboarded: false,
+      streak: 0,
+      xp: 0,
+      lastActiveDate: null,
+      voiceEnabled: true,
+      lessons: {}          // cached AI-generated lessons, keyed by topic id
+    };
+  }
 
   let currentUserEmail = null;
   try { currentUserEmail = localStorage.getItem(SESSION_KEY); } catch (e) {}
@@ -1775,10 +1798,14 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     const out = Object.assign(base, src);
     if (!out.completed || typeof out.completed !== 'object') out.completed = {};
     if (!out.startedCourses || typeof out.startedCourses !== 'object') out.startedCourses = {};
+    if (!out.lessons || typeof out.lessons !== 'object') out.lessons = {};
     if (!Array.isArray(out.quizzes)) out.quizzes = [];
     out.activeCourses = Array.isArray(out.activeCourses) ? out.activeCourses.filter(id => getCourse(id)) : [];
     if (out.theme !== 'light' && out.theme !== 'dark') out.theme = 'dark';
     out.onboarded = !!out.onboarded;
+    out.voiceEnabled = out.voiceEnabled !== false;
+    out.xp = Number(out.xp) || 0;
+    out.streak = Number(out.streak) || 0;
     return out;
   }
 
@@ -1806,8 +1833,10 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     chat: [],
     busy: false,
     pendingQuestion: null,
+    pendingSetup: null,
     quiz: null,
     quizReq: 0,
+    lessonLoading: null,
     aiMode: 'simulated'
   };
 
@@ -1899,38 +1928,119 @@ html[data-theme="light"] .switch{background:rgba(20,10,50,.12)}
     }
   }
 
-function checkStreak() {
-  const today = new Date().toISOString().split('T')[0];
-  const lastDate = progress.lastActiveDate;
-  
-  if (lastDate === today) return; // Already counted today
+  /* ==========================================================
+     STREAK + XP + LEADERBOARD
+     ========================================================== */
+  function checkStreak() {
+    const today = todayStr();
+    const lastDate = progress.lastActiveDate;
+    if (lastDate === today) return;
 
-  if (lastDate) {
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-    if (lastDate === yesterday) {
-      progress.streak = (progress.streak || 0) + 1;
+    if (lastDate) {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      progress.streak = (lastDate === yesterday) ? (progress.streak || 0) + 1 : 1;
     } else {
-      progress.streak = 1; // Missed a day, reset to 1
+      progress.streak = 1;
     }
-  } else {
-    progress.streak = 1; // First time
+    progress.lastActiveDate = today;
+    saveProgress();
   }
-  
-  progress.lastActiveDate = today;
-  saveProgress();
-}
 
-function enterApp() {
-  checkStreak(); // Check the streak when entering the app
-  state.stack = [];
-  applyTheme(progress.theme);
-  if (progress.onboarded && progress.activeCourses.length) {
-    renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
-    showScreen('home');
-  } else {
-    showScreen('onboarding');
+  // Stable per-user id so the leaderboard never needs to expose emails.
+  function myUid() {
+    const users = getUsers();
+    const u = users[currentUserEmail];
+    if (!u) return '';
+    if (!u.uid) {
+      u.uid = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2);
+      saveUsers(users);
+    }
+    return u.uid;
   }
-     }
+
+  function addXP(n) {
+    progress.xp = (progress.xp || 0) + n;
+    saveProgress();
+    renderStreakWidget();
+    syncLeaderboard();
+  }
+
+  async function syncLeaderboard() {
+    if (!currentUserEmail) return;
+    const u = getUsers()[currentUserEmail] || {};
+    const uid = myUid();
+    if (!uid) return;
+    try {
+      await fetch(LB_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid: uid,
+          name: u.name || 'Student',
+          institution: u.institution || 'FUNAAB',
+          xp: progress.xp || 0
+        })
+      });
+    } catch (e) { console.warn('Leaderboard sync failed', e); }
+  }
+
+  async function renderLeaderboard() {
+    const list = $('#leaderboard-list');
+    const countEl = $('#total-users-count');
+    if (!list) return;
+
+    list.innerHTML = '<div class="empty-state"><i data-lucide="loader" class="spin"></i><p>Loading rankings...</p></div>';
+    refreshIcons();
+
+    try {
+      const res = await fetch(LB_URL);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+
+      if (countEl) countEl.textContent = Number(data.totalUsers) || 0;
+
+      if (!Array.isArray(data.leaderboard) || data.leaderboard.length === 0) {
+        list.innerHTML = '<div class="empty-state"><i data-lucide="users"></i><p>No students yet</p><span>Be the first to earn XP!</span></div>';
+        refreshIcons();
+        return;
+      }
+
+      const me = myUid();
+      list.innerHTML = data.leaderboard.map(function (user, index) {
+        const isMe = me && user.id === me;
+        const rank = index + 1;
+        const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '#' + rank;
+        return '<div style="display:flex; align-items:center; gap:12px; padding:14px; background:' + (isMe ? 'rgba(124,77,255,0.15)' : 'var(--card)') + '; border:1px solid ' + (isMe ? 'var(--primary)' : 'var(--border)') + '; border-radius:14px;">' +
+          '<div style="font-size:18px; font-weight:800; width:30px; text-align:center;">' + medal + '</div>' +
+          '<div style="flex:1; min-width:0;">' +
+            '<div style="font-weight:700; font-size:14px; color:var(--text);">' + esc(user.name) + (isMe ? ' (You)' : '') + '</div>' +
+            '<div class="muted small">' + esc(user.institution || '') + '</div>' +
+          '</div>' +
+          '<div style="font-weight:800; color:var(--warning);">⚡ ' + (Number(user.xp) || 0) + '</div>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      console.warn('Leaderboard load failed', e);
+      if (countEl) countEl.textContent = '–';
+      list.innerHTML = '<div class="empty-state"><i data-lucide="wifi-off"></i><p>Could not load leaderboard</p><span>Check your connection and try again.</span></div>';
+    }
+    refreshIcons();
+  }
+
+  function enterApp() {
+    checkStreak();
+    state.stack = [];
+    applyTheme(progress.theme);
+    syncLeaderboard();
+    if (progress.onboarded && progress.activeCourses.length) {
+      renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
+      showScreen('home');
+    } else {
+      showScreen('onboarding');
+    }
+  }
 
   /* ==========================================================
      AI STATUS
@@ -1963,131 +2073,70 @@ function enterApp() {
     }
     if (hint) hint.textContent = mode === 'live' ? 'Live · Groq' : 'Simulated mode';
   }
-async function syncLeaderboard() {
-  if (!currentUserEmail) return;
-  const u = getUsers()[currentUserEmail] || {};
-  try {
-    await fetch(AI_URL.replace('/api/chat', '/api/leaderboard'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        name: u.name || 'Student', 
-        email: currentUserEmail, 
-        xp: progress.xp || 0,
-        institution: u.institution || 'FUNAAB'
-      })
-    });
-  } catch (e) { console.warn('Leaderboard sync failed', e); }
-}
 
-async function renderLeaderboard() {
-  const list = $('#leaderboard-list');
-  const countEl = $('#total-users-count');
-  if (!list) return;
-
-  list.innerHTML = '<div class="empty-state"><i data-lucide="loader" class="spin"></i><p>Loading rankings...</p></div>';
-  refreshIcons();
-
-  try {
-    const res = await fetch(AI_URL.replace('/api/chat', '/api/leaderboard'));
-    const data = await res.json();
-    
-    if (countEl) countEl.textContent = data.totalUsers || 0;
-
-    if (!data.leaderboard || data.leaderboard.length === 0) {
-      list.innerHTML = '<div class="empty-state"><i data-lucide="users"></i><p>No students yet</p><span>Be the first to earn XP!</span></div>';
-      return;
-    }
-
-    list.innerHTML = data.leaderboard.map((user, index) => {
-      const isMe = user.email === currentUserEmail;
-      const rank = index + 1;
-      let medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '#' + rank;
-      
-      return '<div style="display:flex; align-items:center; gap:12px; padding:14px; background:' + (isMe ? 'rgba(124,77,255,0.15)' : 'var(--card)') + '; border:1px solid ' + (isMe ? 'var(--primary)' : 'var(--border)') + '; border-radius:14px;">' +
-        '<div style="font-size:18px; font-weight:800; width:30px; text-align:center;">' + medal + '</div>' +
-        '<div style="flex:1;">' +
-          '<div style="font-weight:700; font-size:14px; color:var(--text);">' + esc(user.name) + (isMe ? ' (You)' : '') + '</div>' +
-          '<div class="muted small">' + esc(user.institution) + '</div>' +
-        '</div>' +
-        '<div style="font-weight:800; color:var(--warning);">⚡ ' + user.xp + '</div>' +
-      '</div>';
-    }).join('');
-    
-  } catch (e) {
-    list.innerHTML = '<div class="empty-state"><i data-lucide="wifi-off"></i><p>Could not load leaderboard</p><span>Check your internet connection.</span></div>';
-  }
-  refreshIcons();
-     }
   /* ==========================================================
      HOME
      ========================================================== */
   function renderStreakWidget() {
-  const host = $('#streak-widget');
-  if (!host) return;
+    const host = $('#streak-widget');
+    if (!host) return;
 
-  const streak = progress.streak || 0;
-  const xp = progress.xp || 0;
-  const level = Math.floor(xp / 100) + 1;
-  
-  // Day calculations (0 = Mon, 6 = Sun)
-  const today = new Date().getDay(); 
-  const dayIndex = today === 0 ? 6 : today - 1; 
-  const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  
-  let daysHtml = '';
-  for (let i = 0; i < 7; i++) {
-    let circleClass = 'streak-circle';
-    let content = '';
-    
-    if (i === dayIndex) {
-      circleClass += ' is-today';
-      if (progress.lastActiveDate === new Date().toISOString().split('T')[0]) {
-         content = '<i data-lucide="check" style="width:16px;height:16px;stroke-width:3;"></i>';
-         circleClass += ' is-completed';
+    const streak = progress.streak || 0;
+    const xp = progress.xp || 0;
+    const level = Math.floor(xp / 100) + 1;
+
+    const today = new Date().getDay();
+    const dayIndex = today === 0 ? 6 : today - 1;
+    const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const doneToday = progress.lastActiveDate === todayStr();
+    const check = '<i data-lucide="check" style="width:16px;height:16px;stroke-width:3;"></i>';
+
+    let daysHtml = '';
+    for (let i = 0; i < 7; i++) {
+      let circleClass = 'streak-circle';
+      let content = '';
+      if (i === dayIndex) {
+        circleClass += ' is-today';
+        if (doneToday) { content = check; circleClass += ' is-completed'; }
+      } else if (i < dayIndex && streak > (dayIndex - i)) {
+        circleClass += ' is-completed';
+        content = check;
       }
-    } else if (i < dayIndex && streak > (dayIndex - i)) {
-      circleClass += ' is-completed';
-      content = '<i data-lucide="check" style="width:16px;height:16px;stroke-width:3;"></i>';
+      daysHtml += '<div class="streak-day-col">' +
+        '<div class="' + circleClass + '">' + content + '</div>' +
+        '<span class="streak-day-label">' + dayLabels[i] + '</span>' +
+      '</div>';
     }
 
-    daysHtml += '<div class="streak-day-col">' +
-      '<div class="' + circleClass + '">' + content + '</div>' +
-      '<span class="streak-day-label">' + dayLabels[i] + '</span>' +
-    '</div>';
-  }
+    const subText = doneToday ? 'Done for today — see you tomorrow! ✅' : 'Open the app daily to build your streak!';
 
-  const doneToday = progress.lastActiveDate === new Date().toISOString().split('T')[0];
-  const subText = doneToday ? 'Done for today — see you tomorrow! ✅' : 'Open the app daily to build your streak!';
-
-  host.innerHTML = 
-    '<div class="streak-card">' +
-      '<div class="streak-top">' +
-        '<div class="streak-title-area">' +
-          '<div class="streak-fire">🔥</div>' +
-          '<div>' +
-            '<h3 class="streak-title">' + streak + '-day streak</h3>' +
-            '<p class="streak-sub">' + subText + '</p>' +
+    host.innerHTML =
+      '<div class="streak-card">' +
+        '<div class="streak-top">' +
+          '<div class="streak-title-area">' +
+            '<div class="streak-fire">🔥</div>' +
+            '<div>' +
+              '<h3 class="streak-title">' + streak + '-day streak</h3>' +
+              '<p class="streak-sub">' + subText + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="streak-stats">' +
+            '<div class="streak-xp">⚡ ' + xp + ' XP</div>' +
+            '<div class="streak-lvl">Lv ' + level + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="streak-stats">' +
-          '<div class="streak-xp">⚡ ' + xp + ' XP</div>' +
-          '<div class="streak-lvl">Lv ' + level + '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="streak-days">' + daysHtml + '</div>' +
-    '</div>';
-  
-  refreshIcons();
-}
+        '<div class="streak-days">' + daysHtml + '</div>' +
+      '</div>';
+    refreshIcons();
+  }
 
-function renderHome() {
-  renderContinueCard();
-  renderHomeCourses();
-  renderStreakWidget(); // <-- Added the streak widget here
-  updateProfileDisplay();
-  refreshIcons();
-     }
+  function renderHome() {
+    renderContinueCard();
+    renderHomeCourses();
+    renderStreakWidget();
+    updateProfileDisplay();
+    refreshIcons();
+  }
 
   function renderContinueCard() {
     const host = $('#continue-card');
@@ -2155,13 +2204,12 @@ function renderHome() {
     if (!host) return;
 
     const available = activeCourseList();
-
     const matches = available.filter(function (c) {
       if (!q) return true;
       if (c.code.toLowerCase().indexOf(q) !== -1) return true;
       if (c.title.toLowerCase().indexOf(q) !== -1) return true;
       if (c.subtitle.toLowerCase().indexOf(q) !== -1) return true;
-      return c.topics.some(t => t.title.toLowerCase().indexOf(q) !== -1 || t.desc.toLowerCase().indexOf(q) !== -1);
+      return c.topics.some(t => t.title.toLowerCase().indexOf(q) !== -1);
     });
 
     if (!matches.length) {
@@ -2245,7 +2293,7 @@ function renderHome() {
   }
 
   /* ==========================================================
-     LESSON
+     LESSON (placeholder shown instantly, detailed AI lesson cached)
      ========================================================== */
   function openLesson(courseId, topicId) {
     const course = getCourse(courseId);
@@ -2256,27 +2304,87 @@ function renderHome() {
     progress.startedCourses[courseId] = true;
     progress.lastTopicId = topicId;
     saveProgress();
+
+    const cached = progress.lessons[topicId];
+    if (cached) Object.assign(topic, cached, { detailed: true });
+
+    const needsGeneration = !topic.detailed;
+    state.lessonLoading = needsGeneration ? topicId : null;
     renderLesson(course, topic);
     navigate('lesson');
+    if (needsGeneration) enrichLesson(course, topic);
+  }
+
+  function validLesson(g) {
+    return g && Array.isArray(g.sections) && g.sections.length >= 3 &&
+      g.sections.every(s => s && typeof s.h === 'string' && typeof s.p === 'string');
+  }
+
+  async function enrichLesson(course, topic) {
+    try {
+      const prompt =
+        'You are a university lecturer. Write a detailed lesson on "' + topic.title + '" for ' + course.code +
+        ' (' + course.title + '), a 100-level course at a Nigerian university. Be accurate; do not invent facts, dates or figures. ' +
+        'Return ONLY JSON, no commentary: ' +
+        '{"intro":"2-3 sentences","objectives":["4-6 items"],' +
+        '"sections":[{"h":"heading","p":"120-200 words; use \\n\\n between paragraphs; - bullets and **bold** for key terms"}],' +
+        '"concepts":[{"t":"term","d":"precise definition"}],"examples":["worked example with steps"]}. ' +
+        'Use 5-7 sections ordered from foundations to application, 5-8 concepts, 3 worked examples, plain-text formulas.';
+
+      let g = null, lastErr = null;
+      for (let attempt = 0; attempt < 2 && !g; attempt++) {   // one retry: LLM JSON is flaky
+        try {
+          const raw = await postAI([{ role: 'user', content: prompt }],
+            { course: course.code + ' ' + course.title, topic: topic.title }, 45000);
+          const parsed = parseLoose(raw, 'object');
+          if (validLesson(parsed)) g = parsed; else throw new Error('bad shape');
+        } catch (e) { lastErr = e; }
+      }
+      if (!g) throw lastErr || new Error('generation failed');
+
+      const concepts = (g.concepts || []).filter(c => c && c.t && c.d).map(c => ({ t: String(c.t), d: String(c.d) }));
+      const lesson = {
+        intro: String(g.intro || topic.intro),
+        objectives: (g.objectives || []).length ? g.objectives.map(String).slice(0, 8) : topic.objectives,
+        sections: g.sections.map(s => ({ h: s.h, p: s.p })),
+        concepts: concepts.length ? concepts : topic.concepts,
+        examples: (g.examples || []).length ? g.examples.map(String) : topic.examples,
+        mins: Math.max(5, Math.round(g.sections.reduce((n, s) => n + s.p.split(/\s+/).length, 0) / 180))
+      };
+      Object.assign(topic, lesson, { detailed: true });
+      progress.lessons[topic.id] = lesson;
+      saveProgress();
+    } catch (e) {
+      console.warn('Lesson generation failed', e);
+      if (state.topicId === topic.id) showToast('Could not load the detailed lesson. Showing the basic outline.', 'error');
+    } finally {
+      if (state.lessonLoading === topic.id) state.lessonLoading = null;
+      if (state.topicId === topic.id && state.currentScreen === 'lesson') renderLesson(course, topic);
+    }
   }
 
   function renderLesson(course, topic) {
     const index = course.topics.indexOf(topic) + 1;
     const done = !!progress.completed[topic.id];
+    const loading = state.lessonLoading === topic.id;
 
     const objectivesHtml = topic.objectives.map(o => '<li>' + esc(o) + '</li>').join('');
     const sectionsHtml = topic.sections.map(s =>
       '<div class="lesson-card" style="margin-top:10px">' +
         '<p><strong>' + esc(s.h) + '</strong></p>' +
-        '<div>' + richText(s.p) + '</div>' +   // richText emits <p>, so wrap in div (no nested <p>)
+        '<div>' + richText(s.p) + '</div>' +
       '</div>'
     ).join('');
     const conceptsHtml = topic.concepts.map(c =>
       '<div class="concept"><dt>' + esc(c.t) + '</dt><dd>' + esc(c.d) + '</dd></div>'
     ).join('');
     const examplesHtml = topic.examples.map(e =>
-      '<div class="example"><i data-lucide="lightbulb"></i><span>' + esc(e) + '</span></div>'
+      '<div class="example"><i data-lucide="lightbulb"></i><div>' + richText(e) + '</div></div>'
     ).join('');
+
+    const banner = loading
+      ? '<div class="feedback" style="margin-top:14px"><strong><i data-lucide="loader" class="spin" style="display:inline-block;width:14px;height:14px;vertical-align:-2px"></i> Writing a detailed lesson…</strong>This takes up to a minute the first time. It is saved, so it will open instantly next time.</div>'
+      : '';
 
     const page = $('#lesson-page');
     if (!page) return;
@@ -2285,11 +2393,13 @@ function renderHome() {
         '<div class="lesson-chip">' +
           '<span class="pill">' + esc(course.code) + '</span>' +
           '<span class="pill">Lesson ' + index + ' of ' + course.topics.length + '</span>' +
+          (topic.detailed ? '<span class="pill">AI-generated</span>' : '') +
           (done ? '<span class="pill pill--success">Completed</span>' : '') +
         '</div>' +
         '<h1 class="lesson-title">' + esc(topic.title) + '</h1>' +
         '<p class="lesson-sub">' + esc(topic.mins) + ' min read · ' + esc(course.title) + '</p>' +
       '</div>' +
+      banner +
       '<div class="lesson-section">' +
         '<h3><i data-lucide="book-open"></i>Introduction</h3>' +
         '<div class="lesson-card"><p>' + esc(topic.intro) + '</p></div>' +
@@ -2307,7 +2417,7 @@ function renderHome() {
         '<div class="lesson-card"><dl>' + conceptsHtml + '</dl></div>' +
       '</div>' +
       '<div class="lesson-section">' +
-        '<h3><i data-lucide="lightbulb"></i>Practical examples</h3>' +
+        '<h3><i data-lucide="lightbulb"></i>Worked examples</h3>' +
         examplesHtml +
       '</div>' +
       '<div class="lesson-actions">' +
@@ -2353,76 +2463,66 @@ function renderHome() {
     navigate('classroom');
   }
 
-     /* ==========================================================
-   TEXT-TO-SPEECH (Voice Mode)
-   ========================================================== */
-function speakText(text) {
-  if (!progress.voiceEnabled || !window.speechSynthesis) return;
-  
-  // 1. Cancel any ongoing speech
-  window.speechSynthesis.cancel();
+  /* ---------- Text-to-speech ---------- */
+  function speakText(text, force) {
+    if (!window.speechSynthesis) return;
+    if (!force && !progress.voiceEnabled) return;
 
-  // 2. Strip out markdown formatting so the AI doesn't read out asterisks and hashtags
-  let cleanText = String(text)
-    .replace(/###/g, '')
-    .replace(/\*\*/g, '')
-    .replace(/`/g, '')
-    .replace(/- /g, '')
-    .replace(/\n/g, ' ')
-    .trim();
+    window.speechSynthesis.cancel();
 
-  if (!cleanText) return;
+    const cleanText = String(text)
+      .replace(/#{1,6}\s*/g, '')
+      .replace(/\*\*/g, '')
+      .replace(/`/g, '')
+      .replace(/^\s*[-•]\s+/gm, '')
+      .replace(/\n+/g, ' ')
+      .trim();
+    if (!cleanText) return;
 
-  // 3. Setup the voice
-  const utterance = new SpeechSynthesisUtterance(cleanText);
-  
-  // Try to find a good English voice (prefer a female tutor voice if available)
-  const voices = window.speechSynthesis.getVoices();
-  const preferredVoice = voices.find(v => v.name.includes('Google UK English Female')) || 
-                         voices.find(v => v.name.includes('Samantha')) || 
-                         voices.find(v => v.lang.startsWith('en'));
-  if (preferredVoice) utterance.voice = preferredVoice;
-  
-  utterance.rate = 1.0; // Speed (1.0 is normal)
-  utterance.pitch = 1.0; // Pitch
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v => v.name.includes('Google UK English Female')) ||
+                      voices.find(v => v.name.includes('Samantha')) ||
+                      voices.find(v => v.lang && v.lang.startsWith('en'));
+    if (preferred) utterance.voice = preferred;
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
 
-  // 4. Add the glowing avatar class while talking
-  const avatar = document.querySelector('.msg--ai:last-child .msg__avatar');
-  if (avatar) avatar.classList.add('is-talking');
+    const avatar = document.querySelector('.msg--ai:last-child .msg__avatar');
+    if (avatar) avatar.classList.add('is-talking');
+    const stop = () => { if (avatar) avatar.classList.remove('is-talking'); };
+    utterance.onend = stop;
+    utterance.onerror = stop;
 
-  utterance.onend = () => {
-    if (avatar) avatar.classList.remove('is-talking');
-  };
-
-  window.speechSynthesis.speak(utterance);
-}
+    window.speechSynthesis.speak(utterance);
+  }
 
   function renderChat() {
-  const host = $('#chat');
-  if (!host) return;
-  host.innerHTML = state.chat.map(function (m, index) {
-    if (m.role === 'ai') {
-      return '<div class="msg msg--ai">' +
-        '<span class="msg__avatar"><i data-lucide="sparkles"></i></span>' +
-        '<div class="msg__bubble' + (m.error ? ' is-error' : '') + '">' + richText(m.text) +
-          '<button class="icon-btn icon-btn--sm" style="margin-top:8px; display:inline-flex; background:transparent; border:none; color:var(--muted); padding:0; height:auto; width:auto;" data-action="speak-msg" data-index="' + index + '" aria-label="Read aloud">' +
-            '<i data-lucide="volume-2" style="width:16px; height:16px;"></i>' +
-          '</button>' +
-        '</div>' +
+    const host = $('#chat');
+    if (!host) return;
+    host.innerHTML = state.chat.map(function (m, index) {
+      if (m.role === 'ai') {
+        return '<div class="msg msg--ai">' +
+          '<span class="msg__avatar"><i data-lucide="sparkles"></i></span>' +
+          '<div class="msg__bubble' + (m.error ? ' is-error' : '') + '">' + richText(m.text) +
+            '<button class="icon-btn icon-btn--sm" style="margin-top:8px; display:inline-flex; background:transparent; border:none; color:var(--muted); padding:0; height:auto; width:auto;" data-action="speak-msg" data-index="' + index + '" aria-label="Read aloud">' +
+              '<i data-lucide="volume-2" style="width:16px; height:16px;"></i>' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+      }
+      return '<div class="msg msg--user"><div class="msg__bubble">' + richText(m.text) + '</div></div>';
+    }).join('');
+
+    if (state.busy) {
+      host.innerHTML += '<div class="msg msg--ai" id="typing-msg">' +
+        '<span class="msg__avatar" style="animation: pulse-glow 2s infinite;"><i data-lucide="sparkles"></i></span>' +
+        '<div class="msg__bubble"><div class="typing"><span></span><span></span><span></span></div></div>' +
       '</div>';
     }
-    return '<div class="msg msg--user"><div class="msg__bubble">' + richText(m.text) + '</div></div>';
-  }).join('');
-
-  if (state.busy) {
-    host.innerHTML += '<div class="msg msg--ai" id="typing-msg">' +
-      '<span class="msg__avatar" style="animation: pulse-glow 2s infinite;"><i data-lucide="sparkles"></i></span>' +
-      '<div class="msg__bubble"><div class="typing"><span></span><span></span><span></span></div></div>' +
-    '</div>';
+    scrollChatToBottom();
+    refreshIcons();
   }
-  scrollChatToBottom();
-  refreshIcons();
-       }
 
   function detectIntent(text) {
     const t = String(text).toLowerCase();
@@ -2528,11 +2628,10 @@ function speakText(text) {
 
   async function callGroq(course, topic) {
     try {
-      let history = state.chat
+      const history = state.chat
         .filter(m => (m.role === 'user' || m.role === 'ai') && !m.error)
         .slice(-10)
         .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
-      // Most chat APIs expect the conversation to start with a user turn.
       while (history.length && history[0].role !== 'user') history.shift();
 
       const reply = await postAI(history, {
@@ -2549,67 +2648,63 @@ function speakText(text) {
     }
   }
 
-  
-    async function sendUserMessage(text) {
-  const clean = String(text || '').trim();
-  if (!clean) { showToast('Please type a message first.'); return; }
-  if (state.busy) return;
+  async function sendUserMessage(text) {
+    const clean = String(text || '').trim();
+    if (!clean) { showToast('Please type a message first.'); return; }
+    if (state.busy) return;
 
-  const course = getCourse(state.chatCourseId);
-  const topic = getTopic(state.chatCourseId, state.chatTopicId);
-  if (!course || !topic) return;
+    const course = getCourse(state.chatCourseId);
+    const topic = getTopic(state.chatCourseId, state.chatTopicId);
+    if (!course || !topic) return;
 
-  state.chat.push({ role: 'user', text: clean });
-  state.busy = true;
-  renderChat();
-
-  try {
-    // 1) Quiz-answer shortcut
-    const answerLetter = parseAnswerLetter(clean);
-    if (answerLetter && state.pendingQuestion) {
-      const reply = evaluateAnswer(answerLetter, state.pendingQuestion);
-      state.pendingQuestion = null;
-      await delay(600);
-      state.chat.push({ role: 'ai', text: reply });
-      return;
-    }
-
-    // 2) "Quiz me" always uses the local quiz engine so answer evaluation works
-    const intent = detectIntent(clean);
-    if (intent === 'quiz') {
-      const reply = buildQuizQuestion(topic);
-      await delay(500);
-      state.chat.push({ role: 'ai', text: reply });
-      return;
-    }
-
-    // 3) Try live AI
-    const liveReply = await callGroq(course, topic);
-    if (liveReply) {
-      setAIStatus('live');
-      state.chat.push({ role: 'ai', text: liveReply });
-      return;
-    }
-
-    // 4) Fall back to simulated tutor
-    setAIStatus('simulated');
-    await delay(600);
-    state.chat.push({ role: 'ai', text: buildReply(intent, clean, course, topic) });
-    
-  } catch (err) {
-    console.error(err);
-    state.chat.push({ role: 'ai', text: 'Something went wrong. Please try again.', error: true });
-  } finally {
-    state.busy = false;
+    state.chat.push({ role: 'user', text: clean });
+    state.busy = true;
     renderChat();
-    
-    // --- NEW: Auto-speak the most recent AI reply ---
-    const lastMsg = state.chat[state.chat.length - 1];
-    if (lastMsg && lastMsg.role === 'ai' && !lastMsg.error) {
-      setTimeout(() => speakText(lastMsg.text), 100);
+
+    try {
+      // 1) Answer to a pending in-chat quiz question
+      const answerLetter = parseAnswerLetter(clean);
+      if (answerLetter && state.pendingQuestion) {
+        const reply = evaluateAnswer(answerLetter, state.pendingQuestion);
+        state.pendingQuestion = null;
+        await delay(600);
+        state.chat.push({ role: 'ai', text: reply });
+        return;
+      }
+
+      // 2) "Quiz me" uses the local engine so answers can be evaluated
+      const intent = detectIntent(clean);
+      if (intent === 'quiz') {
+        const reply = buildQuizQuestion(topic);
+        await delay(500);
+        state.chat.push({ role: 'ai', text: reply });
+        return;
+      }
+
+      // 3) Live AI
+      const liveReply = await callGroq(course, topic);
+      if (liveReply) {
+        setAIStatus('live');
+        state.chat.push({ role: 'ai', text: liveReply });
+        return;
+      }
+
+      // 4) Offline fallback
+      setAIStatus('simulated');
+      await delay(600);
+      state.chat.push({ role: 'ai', text: buildReply(intent, clean, course, topic) });
+    } catch (err) {
+      console.error(err);
+      state.chat.push({ role: 'ai', text: 'Something went wrong. Please try again.', error: true });
+    } finally {
+      state.busy = false;
+      renderChat();
+      const lastMsg = state.chat[state.chat.length - 1];
+      if (lastMsg && lastMsg.role === 'ai' && !lastMsg.error) {
+        setTimeout(() => speakText(lastMsg.text), 100);
+      }
     }
   }
-    }
 
   function handleComposerSubmit(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -2628,7 +2723,7 @@ function speakText(text) {
   }
 
   /* ==========================================================
-     PRACTICE + QUIZ
+     PRACTICE + QUIZ (answers hidden until the quiz is finished)
      ========================================================== */
   function renderPracticePicker() {
     const host = $('#practice-list');
@@ -2644,7 +2739,6 @@ function speakText(text) {
         return '<button class="practice-topic" data-action="start-practice" data-course="' + esc(c.id) + '" data-topic="' + esc(t.id) + '">' +
           '<span>' + esc(t.title) + '</span>' +
           (done ? '<span class="pill pill--success" style="text-transform:none;letter-spacing:0">Done</span>' : '') +
-          '<span class="muted small" style="flex:0 0 auto">' + t.quiz.length + ' Qs</span>' +
           '<i data-lucide="chevron-right"></i>' +
         '</button>';
       }).join('');
@@ -2664,10 +2758,11 @@ function speakText(text) {
     if (picker) picker.classList.remove('hidden');
     if (quiz) quiz.classList.add('hidden');
     state.quiz = null;
-    state.quizReq++; // cancels any in-flight quiz generation
+    state.quizReq++;   // cancels any in-flight generation
   }
 
-  // Accepts only well-formed questions; coerces "1" -> 1.
+  // Keeps only well-formed questions, rejects duplicate options, and shuffles
+  // options so the correct answer isn't always in the same slot.
   function sanitizeQuiz(arr) {
     if (!Array.isArray(arr)) return null;
     const out = [];
@@ -2675,12 +2770,20 @@ function speakText(text) {
       if (!x || typeof x.q !== 'string' || !Array.isArray(x.o) || x.o.length !== 4) return;
       const a = Number(x.a);
       if (!Number.isInteger(a) || a < 0 || a > 3) return;
-      out.push({ q: x.q, o: x.o.map(String), a: a, e: typeof x.e === 'string' ? x.e : '' });
+      const opts = x.o.map(String);
+      if (new Set(opts.map(s => s.trim().toLowerCase())).size !== 4) return;
+      const correct = opts[a];
+      for (let i = 3; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+      }
+      out.push({ q: x.q, o: opts, a: opts.indexOf(correct), e: typeof x.e === 'string' ? x.e : '' });
     });
     return out.length ? out : null;
   }
 
-  async function startQuiz(courseId, topicId, amount = 3) {
+  async function startQuiz(courseId, topicId, amount) {
+    amount = amount || 3;
     const course = getCourse(courseId);
     const topic = getTopic(courseId, topicId);
     if (!course || !topic) return;
@@ -2691,35 +2794,45 @@ function speakText(text) {
     if (picker) picker.classList.add('hidden');
     if (quizHost) {
       quizHost.classList.remove('hidden');
-      quizHost.innerHTML = '<div class="empty-state" style="padding-top:60px;"><i data-lucide="loader" class="spin"></i><p>Generating challenging questions...</p><span>Our AI is crafting a competitive quiz just for you.</span></div>';
+      quizHost.innerHTML = '<div class="empty-state" style="padding-top:60px;"><i data-lucide="loader" class="spin"></i><p>Generating questions...</p><span>This can take up to 30 seconds.</span></div>';
       refreshIcons();
     }
     navigate('practice', { push: false, preserveQuiz: true });
 
     let generated = null;
     try {
-      const promptText = "Generate exactly " + amount + " multiple-choice questions for the topic '" + topic.title +
-  "' from the course '" + course.code + ' - ' + course.title +
-  "'. The questions should be challenging and competitive. Return ONLY a valid JSON array, format: " +
-  '[{"q": "Question?", "o": ["A", "B", "C", "D"], "a": 0, "e": "Explanation"}]';
-      const rawText = await postAI([{ role: 'user', content: promptText }], {}, 20000);
-      const m = rawText.match(/\[[\s\S]*\]/);
-      generated = sanitizeQuiz(JSON.parse(m ? m[0] : rawText));
+      const lesson = topic.detailed
+        ? topic.sections.map(s => s.h + ': ' + s.p).join('\n').slice(0, 2500)
+        : '';
+      const promptText =
+        'Write exactly ' + amount + ' multiple-choice questions for a 100-level university exam on "' + topic.title +
+        '" (' + course.code + ' ' + course.title + ').\n' +
+        (lesson ? 'Base them on this lesson:\n' + lesson + '\n' : '') +
+        'Rules: mix recall, conceptual and applied/calculation/scenario questions; exactly 4 options with plausible distractors built from common student mistakes; ' +
+        'no "all of the above" or "none of the above"; exactly one correct option; the explanation (1-2 sentences) says why the answer is right and why the tempting wrong choice fails. ' +
+        'Return ONLY a JSON array: [{"q":"...","o":["...","...","...","..."],"a":0,"e":"..."}] where a is the index (0-3) of the correct option.';
+      const rawText = await postAI([{ role: 'user', content: promptText }], {}, 30000);
+      generated = sanitizeQuiz(parseLoose(rawText, 'array'));
     } catch (err) {
-      console.warn('AI quiz generation failed, falling back to static quiz.', err);
+      console.warn('Quiz generation failed', err);
     }
 
-    if (req !== state.quizReq) return; // user left while we were loading
+    if (req !== state.quizReq) return;   // user left while loading
+
+    if (!generated) {
+      showToast('Could not generate questions. Check your connection and retry.', 'error');
+      showPracticePicker();
+      renderPracticePicker();
+      return;
+    }
 
     state.quiz = {
       courseId: courseId,
       topicId: topicId,
-      questions: generated || topic.quiz,
+      amount: amount,
+      questions: generated,
       index: 0,
-      selected: null,
-      answered: false,
-      correct: 0,
-      results: []
+      answers: []     // answers[i] = chosen option index; nothing is revealed until finishQuiz
     };
     renderQuizQuestion();
   }
@@ -2731,33 +2844,14 @@ function speakText(text) {
     const topic = getTopic(q.courseId, q.topicId);
     const question = q.questions[q.index];
     const total = q.questions.length;
-    const pct = Math.round((q.index / total) * 100);
+    const sel = q.answers[q.index];
 
     const optionsHtml = question.o.map(function (opt, i) {
-      let cls = 'option';
-      if (q.answered) {
-        if (i === question.a) cls += ' is-correct';
-        else if (i === q.selected) cls += ' is-wrong';
-      } else if (i === q.selected) {
-        cls += ' is-selected';
-      }
-      return '<button class="' + cls + '" data-action="pick-option" data-index="' + i + '"' + (q.answered ? ' disabled' : '') + '>' +
+      return '<button class="option' + (i === sel ? ' is-selected' : '') + '" data-action="pick-option" data-index="' + i + '">' +
         '<span class="option__key">' + String.fromCharCode(65 + i) + '</span>' +
         '<span>' + esc(opt) + '</span>' +
       '</button>';
     }).join('');
-
-    const feedbackHtml = q.answered
-      ? '<div class="feedback ' + (q.selected === question.a ? 'is-correct' : 'is-wrong') + '">' +
-          '<strong>' + (q.selected === question.a ? 'Correct!' : 'Not quite.') + '</strong> ' +
-          esc(question.e) +
-        '</div>'
-      : '';
-
-    const actionHtml = q.answered
-      ? '<button class="btn btn--primary" data-action="next-question">' +
-          (q.index + 1 < total ? 'Next Question' : 'See Results') + '</button>'
-      : '<button class="btn btn--primary" data-action="submit-answer">Submit Answer</button>';
 
     const quiz = $('#practice-quiz');
     if (!quiz) return;
@@ -2767,61 +2861,50 @@ function speakText(text) {
         '<h1>' + esc(course.code) + '</h1>' +
         '<span class="quiz-count">Question ' + (q.index + 1) + ' of ' + total + '</span>' +
       '</div>' +
-      '<div class="quiz-progress"><div class="bar"><div class="bar__fill" style="width:' + pct + '%"></div></div></div>' +
+      '<div class="quiz-progress"><div class="bar"><div class="bar__fill" style="width:' + Math.round((q.index / total) * 100) + '%"></div></div></div>' +
       '<p class="quiz-topic">' + esc(topic.title) + '</p>' +
       '<div class="question-card">' +
         '<h2>' + esc(question.q) + '</h2>' +
         '<div class="options">' + optionsHtml + '</div>' +
-        feedbackHtml +
       '</div>' +
-      '<div class="quiz-actions">' + actionHtml +
-        '<button class="link-btn" data-action="exit-quiz"><i data-lucide="arrow-left"></i>Back to practice list</button>' +
+      '<div class="quiz-actions">' +
+        '<button class="btn btn--primary" data-action="next-question">' + (q.index + 1 < total ? 'Next' : 'Finish Quiz') + '</button>' +
+        (q.index > 0 ? '<button class="btn btn--ghost" data-action="prev-question">Previous</button>' : '') +
       '</div>';
     refreshIcons();
   }
 
   function pickOption(index) {
     const q = state.quiz;
-    if (!q || q.answered) return;
-    q.selected = index;
+    if (!q) return;
+    q.answers[q.index] = index;
     renderQuizQuestion();
   }
 
-  function submitAnswer() {
+  function prevQuestion() {
     const q = state.quiz;
-    if (!q) return;
-    if (q.selected === null) { showToast('Please select an answer first.'); return; }
-    q.answered = true;
-    const question = q.questions[q.index];
-    if (q.selected === question.a) q.correct += 1;
-    q.results.push({ index: q.index, correct: q.selected === question.a });
-    renderQuizQuestion();
+    if (q && q.index > 0) { q.index--; renderQuizQuestion(); }
   }
 
   function nextQuestion() {
     const q = state.quiz;
     if (!q) return;
-    if (q.index + 1 < q.questions.length) {
-      q.index += 1;
-      q.selected = null;
-      q.answered = false;
-      renderQuizQuestion();
-    } else {
-      finishQuiz();
-    }
+    if (q.answers[q.index] === undefined) { showToast('Please select an answer first.'); return; }
+    if (q.index + 1 < q.questions.length) { q.index++; renderQuizQuestion(); }
+    else finishQuiz();
   }
 
   function finishQuiz() {
     const q = state.quiz;
     if (!q) return;
     const total = q.questions.length;
-    const pct = Math.round((q.correct / total) * 100);
-    const wrong = total - q.correct;
+    const correct = q.questions.reduce((n, qq, i) => n + (q.answers[i] === qq.a ? 1 : 0), 0);
+    const pct = Math.round((correct / total) * 100);
 
     progress.quizzes.push({
       courseId: q.courseId,
       topicId: q.topicId,
-      correct: q.correct,
+      correct: correct,
       total: total,
       date: new Date().toISOString()
     });
@@ -2829,12 +2912,23 @@ function speakText(text) {
     progress.startedCourses[q.courseId] = true;
     progress.lastTopicId = q.topicId;
     saveProgress();
+    addXP(correct * 5);   // farmable by retrying; acceptable for now
 
     const course = getCourse(q.courseId);
     const topic = getTopic(q.courseId, q.topicId);
-    let verdict = 'Keep going — review the lesson and try again.';
-    if (pct >= 80) verdict = 'Excellent work. You have a strong grasp of this topic.';
-    else if (pct >= 60) verdict = 'Good effort. Review the explanations and you will master it.';
+    const verdict = pct >= 80 ? 'Excellent work. You have a strong grasp of this topic.'
+      : pct >= 60 ? 'Good effort. Review the explanations below.'
+      : 'Keep going: review the lesson and try again.';
+
+    const review = q.questions.map(function (qq, i) {
+      const ok = q.answers[i] === qq.a;
+      return '<div class="feedback ' + (ok ? 'is-correct' : 'is-wrong') + '" style="margin-top:12px">' +
+        '<strong>Q' + (i + 1) + '. ' + esc(qq.q) + '</strong>' +
+        'Your answer: ' + esc(qq.o[q.answers[i]]) +
+        (ok ? '' : '<br>Correct answer: ' + esc(qq.o[qq.a])) +
+        (qq.e ? '<br><span class="muted">' + esc(qq.e) + '</span>' : '') +
+      '</div>';
+    }).join('');
 
     const quiz = $('#practice-quiz');
     if (!quiz) return;
@@ -2847,15 +2941,16 @@ function speakText(text) {
         '<p class="result-sub">' + esc(course.code) + ' · ' + esc(topic.title) + '</p>' +
         '<p class="result-sub">' + esc(verdict) + '</p>' +
         '<div class="result-stats">' +
-          '<div class="result-stat result-stat--ok"><div class="result-stat__value">' + q.correct + '</div><div class="result-stat__label">Correct</div></div>' +
-          '<div class="result-stat result-stat--bad"><div class="result-stat__value">' + wrong + '</div><div class="result-stat__label">Incorrect</div></div>' +
+          '<div class="result-stat result-stat--ok"><div class="result-stat__value">' + correct + '</div><div class="result-stat__label">Correct</div></div>' +
+          '<div class="result-stat result-stat--bad"><div class="result-stat__value">' + (total - correct) + '</div><div class="result-stat__label">Incorrect</div></div>' +
           '<div class="result-stat"><div class="result-stat__value">' + total + '</div><div class="result-stat__label">Total</div></div>' +
         '</div>' +
       '</div>' +
       '<div class="quiz-actions">' +
-        '<button class="btn btn--primary" data-action="retry-quiz" data-course="' + esc(q.courseId) + '" data-topic="' + esc(q.topicId) + '">Try Again</button>' +
+        '<button class="btn btn--primary" data-action="retry-quiz" data-course="' + esc(q.courseId) + '" data-topic="' + esc(q.topicId) + '" data-amount="' + q.amount + '">Try Again</button>' +
         '<button class="btn btn--soft" data-action="return-to-learning" data-course="' + esc(q.courseId) + '" data-topic="' + esc(q.topicId) + '">Return to Learning</button>' +
-      '</div>';
+      '</div>' +
+      '<h2 class="section-title">Review</h2>' + review;
     refreshIcons();
   }
 
@@ -2872,8 +2967,6 @@ function speakText(text) {
     set('#profile-name', name);
     set('#profile-email', u.email || currentUserEmail || 'student@nexalearn.app');
     set('#profile-institution', u.institution || 'FUNAAB');
-    const streakEl = $('#streak-count');
-    if (streakEl) streakEl.textContent = progress.streak || 0;
   }
 
   function renderProfile() {
@@ -2901,14 +2994,15 @@ function speakText(text) {
   }
 
   function renderSettings() {
-  updateSettingsAIStatus(state.aiMode);
-  const voiceSwitch = $('#switch-voice');
-  if (voiceSwitch) {
-    voiceSwitch.classList.toggle('is-on', progress.voiceEnabled !== false);
-    voiceSwitch.setAttribute('aria-checked', String(progress.voiceEnabled !== false));
+    updateSettingsAIStatus(state.aiMode);
+    const voiceSwitch = $('#switch-voice');
+    if (voiceSwitch) {
+      voiceSwitch.classList.toggle('is-on', !!progress.voiceEnabled);
+      voiceSwitch.setAttribute('aria-checked', String(!!progress.voiceEnabled));
+    }
+    refreshIcons();
   }
-  refreshIcons();
-  }
+
   function applyTheme(theme) {
     const t = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', t);
@@ -2927,7 +3021,7 @@ function speakText(text) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'nexalearn-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'nexalearn-backup-' + todayStr() + '.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2957,6 +3051,7 @@ function speakText(text) {
           saveProgress();
           renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
         }
+        syncLeaderboard();
         showToast('Backup imported', 'success');
       } catch (err) {
         showToast('Invalid backup file', 'error');
@@ -2967,11 +3062,12 @@ function speakText(text) {
   }
 
   function resetData() {
-    if (!window.confirm('Reset all progress? This will delete your completed lessons and quiz history.')) return;
+    if (!window.confirm('Reset all progress? This will delete your completed lessons, quiz history and XP.')) return;
     const keep = progress.activeCourses.slice();
     const theme = progress.theme;
     progress = Object.assign(defaultProgress(), { activeCourses: keep, onboarded: keep.length > 0, theme: theme });
     saveProgress();
+    syncLeaderboard();
     renderHome(); renderLearn(''); renderPracticePicker(); renderProfile();
     showToast('Progress reset', 'success');
   }
@@ -2984,6 +3080,7 @@ function speakText(text) {
     state.chat = [];
     state.quiz = null;
     state.quizReq++;
+    state.lessonLoading = null;
     closeAllModals();
     showScreen('auth');
   }
@@ -3054,23 +3151,34 @@ function speakText(text) {
         break;
 
       case 'take-quiz':
-      case 'start-practice': {
-  const pendingQuiz = { course: el.dataset.course, topic: el.dataset.topic };
-  // Save this to a temporary state so we know what they clicked
-  state.pendingSetup = pendingQuiz;
-  openModal('modal-quiz-setup');
-  break;
+      case 'start-practice':
+        state.pendingSetup = { course: el.dataset.course, topic: el.dataset.topic };
+        openModal('modal-quiz-setup');
+        break;
+
+      case 'generate-quiz': {
+        const amount = parseInt(el.dataset.amount, 10) || 3;
+        closeAllModals();
+        if (state.pendingSetup) {
+          startQuiz(state.pendingSetup.course, state.pendingSetup.topic, amount);
+          state.pendingSetup = null;
+        }
+        break;
       }
+
       case 'retry-quiz':
-        startQuiz(el.dataset.course, el.dataset.topic);
+        startQuiz(el.dataset.course, el.dataset.topic, parseInt(el.dataset.amount, 10) || 3);
         break;
 
       case 'complete-lesson': {
         const topicId = el.dataset.topic;
-        progress.completed[topicId] = true;
-        progress.startedCourses[el.dataset.course] = true;
-        progress.lastTopicId = topicId;
-        saveProgress();
+        if (!progress.completed[topicId]) {
+          progress.completed[topicId] = true;
+          progress.startedCourses[el.dataset.course] = true;
+          progress.lastTopicId = topicId;
+          saveProgress();
+          addXP(20);
+        }
         renderLesson(getCourse(el.dataset.course), getTopic(el.dataset.course, topicId));
         showToast('Lesson marked as complete', 'success');
         break;
@@ -3079,21 +3187,16 @@ function speakText(text) {
       case 'explain-simpler': sendUserMessage('Explain this topic simply.'); break;
       case 'give-example': sendUserMessage('Give me an example.'); break;
       case 'quiz-me': sendUserMessage('Quiz me.'); break;
-case 'speak-msg': {
-  const msgIndex = Number(el.dataset.index);
-  if (state.chat[msgIndex] && state.chat[msgIndex].text) {
-    // Force it to speak even if voice mode is off in settings (since they clicked it manually)
-    const wasEnabled = progress.voiceEnabled;
-    progress.voiceEnabled = true; 
-    speakText(state.chat[msgIndex].text);
-    progress.voiceEnabled = wasEnabled;
-  }
-  break;
-}
-              
+
+      case 'speak-msg': {
+        const msg = state.chat[Number(el.dataset.index)];
+        if (msg && msg.text) speakText(msg.text, true);   // manual tap works even if voice mode is off
+        break;
+      }
+
       case 'pick-option': pickOption(Number(el.dataset.index)); break;
-      case 'submit-answer': submitAnswer(); break;
       case 'next-question': nextQuestion(); break;
+      case 'prev-question': prevQuestion(); break;
 
       case 'return-to-learning':
         openLesson(el.dataset.course, el.dataset.topic);
@@ -3104,13 +3207,13 @@ case 'speak-msg': {
         renderPracticePicker();
         break;
 
-              case 'toggle-voice': {
-  progress.voiceEnabled = !progress.voiceEnabled;
-  saveProgress();
-  renderSettings();
-  showToast(progress.voiceEnabled ? 'Voice mode on' : 'Voice mode off');
-  break;
-              }
+      case 'toggle-voice':
+        progress.voiceEnabled = !progress.voiceEnabled;
+        if (!progress.voiceEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+        saveProgress();
+        renderSettings();
+        showToast(progress.voiceEnabled ? 'Voice mode on' : 'Voice mode off');
+        break;
 
       case 'toggle-theme': {
         const next = progress.theme === 'dark' ? 'light' : 'dark';
@@ -3123,10 +3226,13 @@ case 'speak-msg': {
       case 'toggle-notifications':
         showToast('Notifications are not available yet — coming soon.');
         break;
-case 'open-leaderboard':
-  navigate('leaderboard');
-  renderLeaderboard();
-  break;
+
+      case 'open-leaderboard':
+        navigate('leaderboard');
+        await syncLeaderboard();   // make sure your latest XP is counted before ranking
+        renderLeaderboard();
+        break;
+
       case 'open-settings': navigate('settings'); break;
       case 'open-about': openModal('modal'); break;
       case 'manage-courses': openManageCoursesModal(); break;
@@ -3139,21 +3245,11 @@ case 'open-leaderboard':
         if (nameInput) nameInput.value = u.name || '';
         if (emailInput) {
           emailInput.value = u.email || currentUserEmail || '';
-          emailInput.readOnly = true; // email is the storage key; editing it would orphan progress
+          emailInput.readOnly = true;   // email is the storage key; editing it would orphan progress
         }
         openModal('modal-edit-profile');
         break;
       }
-
-       case 'generate-quiz': {
-  const amount = parseInt(el.dataset.amount, 10) || 3;
-  closeAllModals();
-  if (state.pendingSetup) {
-    startQuiz(state.pendingSetup.course, state.pendingSetup.topic, amount);
-    state.pendingSetup = null;
-  }
-  break;
-       }
 
       case 'close-modal': closeAllModals(); break;
 
@@ -3200,8 +3296,7 @@ case 'open-leaderboard':
       case 'reset-data': resetData(); break;
 
       case 'install-app':
-        // Handled by the PWA bootstrap script
-        break;
+        break;   // handled by the PWA bootstrap below
 
       default:
         break;
@@ -3268,7 +3363,7 @@ case 'open-leaderboard':
         safeSet(SESSION_KEY, email);
         progress = defaultProgress();
         saveProgress();
-        enterApp(); // -> onboarding (onboarded is false)
+        enterApp();   // -> onboarding (onboarded is false)
         showToast('Account created! Please select your courses.', 'success');
       });
     }
@@ -3352,6 +3447,7 @@ case 'open-leaderboard':
           saveUsers(users);
         }
         updateProfileDisplay();
+        syncLeaderboard();
         closeAllModals();
         showToast('Profile updated', 'success');
       });
@@ -3404,29 +3500,23 @@ case 'open-leaderboard':
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-</script>
 
-<!-- ============================================================
-     JAVASCRIPT: PWA Bootstrap
-     ============================================================ -->
-<script>
+/* ============================================================
+   PWA bootstrap (this was pasted twice in your HTML — keep only this one)
+   ============================================================ */
 (function () {
   'use strict';
 
-  /* ---- Service worker registration ---- */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('/sw.js', { scope: '/' })
         .then(function (reg) {
           setInterval(function () { reg.update().catch(function () {}); }, 60000);
         })
-        .catch(function (err) {
-          console.warn('[PWA] Service worker registration failed:', err);
-        });
+        .catch(function (err) { console.warn('[PWA] Service worker registration failed:', err); });
     });
   }
 
-  /* ---- Install prompt handling ---- */
   var deferredPrompt = null;
   var installBtn = document.getElementById('install-btn');
   var installSection = document.getElementById('install-section');
@@ -3435,7 +3525,6 @@ case 'open-leaderboard':
   var isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     window.navigator.standalone === true;
-
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
   function refreshInstallUI() {
@@ -3478,143 +3567,28 @@ case 'open-leaderboard':
     }
     deferredPrompt.prompt();
     deferredPrompt.userChoice.then(function (choice) {
-      if (choice && choice.outcome === 'accepted') {
-        if (installSection) installSection.classList.add('hidden');
-      }
+      if (choice && choice.outcome === 'accepted' && installSection) installSection.classList.add('hidden');
       deferredPrompt = null;
       refreshInstallUI();
     });
   });
 
-  /* ---- PWA shortcuts (?action=continue / ?action=practice) ---- */
   try {
     var params = new URLSearchParams(location.search);
     var action = params.get('action');
     if (action === 'continue' || action === 'practice') {
       setTimeout(function () {
-        var target;
-        if (action === 'continue') {
-          target = document.querySelector('[data-action="continue-learning"]') ||
-                   document.querySelector('[data-nav="home"]');
-        } else {
-          target = document.querySelector('[data-nav="practice"]');
-        }
+        var target = action === 'continue'
+          ? (document.querySelector('[data-action="continue-learning"]') || document.querySelector('[data-nav="home"]'))
+          : document.querySelector('[data-nav="practice"]');
         if (target) target.click();
         if (history.replaceState) history.replaceState(null, '', '/');
       }, 500);
     }
-  } catch (err) {
-    console.warn('[PWA] Shortcut handling failed:', err);
-  }
+  } catch (err) { console.warn('[PWA] Shortcut handling failed:', err); }
 
   refreshInstallUI();
-})();
+})();    
 </script>
-
-<!-- ============================================================
-     JAVASCRIPT: PWA Bootstrap
-     ============================================================ -->
-<script>
-(function () {
-  'use strict';
-
-  /* ---- Service worker registration ---- */
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' })
-        .then(function (reg) {
-          setInterval(function () { reg.update().catch(function () {}); }, 60000);
-        })
-        .catch(function (err) {
-          console.warn('[PWA] Service worker registration failed:', err);
-        });
-    });
-  }
-
-  /* ---- Install prompt handling ---- */
-  var deferredPrompt = null;
-  var installBtn = document.getElementById('install-btn');
-  var installSection = document.getElementById('install-section');
-  var installText = document.getElementById('install-text');
-
-  var isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true;
-
-  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-
-  function refreshInstallUI() {
-    if (!installBtn || !installSection) return;
-    if (isStandalone) { installSection.classList.add('hidden'); return; }
-    if (isIOS) {
-      installBtn.classList.add('hidden');
-      if (installText) {
-        installText.innerHTML =
-          'To install on iPhone or iPad, tap the <strong>Share</strong> button in Safari, then <strong>Add to Home Screen</strong>.';
-      }
-      return;
-    }
-    if (deferredPrompt) {
-      installBtn.disabled = false;
-      installBtn.textContent = 'Install App';
-    } else {
-      installBtn.disabled = true;
-      installBtn.textContent = 'Use browser menu to install';
-    }
-  }
-
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    deferredPrompt = e;
-    refreshInstallUI();
-  });
-
-  window.addEventListener('appinstalled', function () {
-    deferredPrompt = null;
-    if (installSection) installSection.classList.add('hidden');
-  });
-
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-action="install-app"]');
-    if (!btn) return;
-    if (!deferredPrompt) {
-      alert('To install, open your browser menu and choose "Install app" or "Add to Home screen".');
-      return;
-    }
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.then(function (choice) {
-      if (choice && choice.outcome === 'accepted') {
-        if (installSection) installSection.classList.add('hidden');
-      }
-      deferredPrompt = null;
-      refreshInstallUI();
-    });
-  });
-
-  /* ---- PWA shortcuts (?action=continue / ?action=practice) ---- */
-  try {
-    var params = new URLSearchParams(location.search);
-    var action = params.get('action');
-    if (action === 'continue' || action === 'practice') {
-      setTimeout(function () {
-        var target;
-        if (action === 'continue') {
-          target = document.querySelector('[data-action="continue-learning"]') ||
-                   document.querySelector('[data-nav="home"]');
-        } else {
-          target = document.querySelector('[data-nav="practice"]');
-        }
-        if (target) target.click();
-        if (history.replaceState) history.replaceState(null, '', '/');
-      }, 500);
-    }
-  } catch (err) {
-    console.warn('[PWA] Shortcut handling failed:', err);
-  }
-
-  refreshInstallUI();
-})();
-</script>
-
 </body>
 </html>
